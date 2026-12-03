@@ -10,11 +10,8 @@ export function ConnectButton() {
     <>
       <button
         onClick={() => setIsModalOpen(true)}
-        className="group relative inline-flex w-full items-center justify-center overflow-hidden rounded-full bg-gradient-to-r from-stone-900 to-stone-800 px-6 py-3 text-base font-medium text-white shadow-lg transition-all hover:shadow-xl active:scale-95 sm:w-auto sm:px-8 sm:py-4 sm:text-lg dark:from-stone-200 dark:to-stone-100 dark:text-stone-900"
+        className="group relative inline-flex w-fit items-center justify-start overflow-hidden text-sm font-medium text-stone-500 underline-offset-4 transition-colors hover:text-stone-900 hover:underline sm:justify-center sm:rounded-full sm:border sm:border-stone-200 sm:px-8 sm:py-4 sm:text-lg sm:no-underline sm:hover:border-stone-300 dark:text-stone-400 dark:hover:text-stone-100 sm:dark:border-stone-700 sm:dark:hover:border-stone-600"
       >
-        {/* Shine effect */}
-        <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-1000 ease-out group-hover:translate-x-full" />
-
         <span className="relative flex items-center gap-2">
           <svg
             width="16"
