@@ -5,7 +5,8 @@ title = "Senior Software Engineer"
 start = "2026-08-01"
 location = "Boston, MA"
 description = [
-    "Building the systems that serve personalized product recommendations to brands on Klaviyo, in their emails and on their sites."
+    "Building the systems that serve personalized product recommendations to brands on Klaviyo, in their emails and on their sites.",
+    "Optimized the team's vector database, cutting p99 latency by 10x."
 ]
 skills = ["Python", "Go"]
 
