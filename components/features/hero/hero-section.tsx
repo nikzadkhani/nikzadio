@@ -22,12 +22,12 @@ export function HeroSection() {
   };
 
   return (
-    <section className="mb-24 flex min-h-[70vh] flex-col justify-center">
+    <section className="mb-12 flex flex-col justify-center sm:mb-24 sm:min-h-[70vh]">
       <motion.div
         variants={container}
         initial="hidden"
         animate="show"
-        className="space-y-8"
+        className="space-y-6 sm:space-y-8"
       >
         <div>
           <motion.h1
@@ -62,23 +62,25 @@ export function HeroSection() {
 
         <motion.div
           variants={item}
-          className="flex flex-col flex-wrap gap-3 pt-4 sm:flex-row"
+          className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-center sm:pt-4"
         >
-          <a
-            href="#experience"
-            className="group relative inline-flex w-full items-center justify-center overflow-hidden rounded-full bg-stone-900 px-6 py-3 text-base font-medium text-white transition-transform active:scale-95 sm:w-auto sm:px-8 sm:py-4 sm:text-lg dark:bg-stone-100 dark:text-stone-900"
-          >
-            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-1000 ease-out group-hover:translate-x-full" />
-            <span className="relative">View Experience</span>
-          </a>
+          <div className="flex gap-3">
+            <a
+              href="#experience"
+              className="group relative inline-flex flex-1 items-center justify-center overflow-hidden rounded-full bg-stone-900 px-5 py-2.5 text-sm font-medium whitespace-nowrap text-white transition-transform active:scale-95 sm:flex-none sm:px-8 sm:py-4 sm:text-lg dark:bg-stone-100 dark:text-stone-900"
+            >
+              <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-1000 ease-out group-hover:translate-x-full" />
+              <span className="relative">View Experience</span>
+            </a>
+            <a
+              href="mailto:hello@nikzad.io"
+              className="group relative inline-flex flex-1 items-center justify-center overflow-hidden rounded-full border border-stone-200 bg-stone-100 px-5 py-2.5 text-sm font-medium whitespace-nowrap text-stone-900 transition-all hover:border-stone-300 active:scale-95 sm:flex-none sm:px-8 sm:py-4 sm:text-lg dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:border-stone-600"
+            >
+              <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-stone-200/40 to-transparent transition-transform duration-1000 ease-out group-hover:translate-x-full dark:via-stone-600/40" />
+              <span className="relative">Contact Me</span>
+            </a>
+          </div>
           <ConnectButton />
-          <a
-            href="mailto:hello@nikzad.io"
-            className="group relative inline-flex w-full items-center justify-center overflow-hidden rounded-full border border-stone-200 bg-stone-100 px-6 py-3 text-base font-medium text-stone-900 transition-all hover:border-stone-300 active:scale-95 sm:w-auto sm:px-8 sm:py-4 sm:text-lg dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:border-stone-600"
-          >
-            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-stone-200/40 to-transparent transition-transform duration-1000 ease-out group-hover:translate-x-full dark:via-stone-600/40" />
-            <span className="relative">Contact Me</span>
-          </a>
         </motion.div>
       </motion.div>
     </section>

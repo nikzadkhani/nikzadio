@@ -85,7 +85,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <Header />
-          <main className="relative z-10 mx-auto min-h-screen max-w-3xl px-6 py-32">
+          <main className="relative z-10 mx-auto min-h-screen max-w-3xl px-6 pt-28 pb-24 sm:py-32">
             {children}
             <Analytics />
             <SpeedInsights />
