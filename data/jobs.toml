@@ -39,7 +39,7 @@ skills = ["Python", "Go", "Typescript", "React", "GCP", "Terraform", "Kubernetes
 
 [[jobs]]
 company = "PathAI"
-tagline = "Machine learning and computer vision for pathology"
+tagline = "Machine learning and computer vision"
 title = "Software Engineer I"
 start = "2021-12-01"
 end = "2023-06-01"
