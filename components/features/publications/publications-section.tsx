@@ -6,8 +6,8 @@ import { motion } from "framer-motion";
 
 export function PublicationsSection() {
   return (
-    <section className="mb-32">
-      <h2 className="mb-12 ml-1 text-sm font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
+    <section className="sm:mb-32">
+      <h2 className="mb-6 ml-1 sm:mb-12 text-sm font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
         Publications
       </h2>
       <motion.div

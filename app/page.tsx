@@ -7,7 +7,7 @@ import { Footer } from "@/layout";
 
 export default function Page() {
   return (
-    <div className="space-y-32">
+    <div className="space-y-16 sm:space-y-32">
       <HeroSection />
 
       <div id="skills" className="scroll-mt-32">
