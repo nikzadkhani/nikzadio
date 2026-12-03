@@ -13,7 +13,7 @@
         "Building the systems that serve personalized product recommendations to brands on Klaviyo, in their emails and on their sites.",
         "Optimized the team's vector database, cutting p99 latency by 10x."
       ],
-      "skills": ["Python", "Go"]
+      "skills": ["Python", "Go", "AWS", "PostgreSQL", "DynamoDB", "Spark", "EMR", "Airflow"]
     },
     {
       "company": "Verily",
@@ -155,7 +155,16 @@
     },
     {
       "category": "DATA_AI",
-      "names": ["PyTorch", "Tensorflow", "Pandas", "LangGraph"]
+      "names": [
+        "PyTorch",
+        "Tensorflow",
+        "Pandas",
+        "LangGraph",
+        "Spark",
+        "Airflow",
+        "PostgreSQL",
+        "DynamoDB"
+      ]
     }
   ],
   "publications": [
