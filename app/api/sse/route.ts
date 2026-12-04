@@ -1,27 +1,11 @@
-import { mcpServer } from "@/lib/mcp";
+import { handleMcpRequest, mcpPreflight } from "@/lib/mcp";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
-  const response = await mcpServer.handleSSE(req);
-
-  // Add CORS headers to the response
-  response.headers.set("Access-Control-Allow-Origin", "*");
-  response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  response.headers.set(
-    "Access-Control-Allow-Headers",
-    "Content-Type, Authorization"
-  );
-
-  return response;
-}
-
-export async function OPTIONS() {
-  return new Response(null, {
-    headers: {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    },
-  });
-}
+// The old address shown in the Connect to Claude popup. It now serves the
+// same Streamable HTTP endpoint as /api/mcp, so configs that already point
+// here keep working with clients that speak Streamable HTTP.
+export const GET = handleMcpRequest;
+export const POST = handleMcpRequest;
+export const DELETE = handleMcpRequest;
+export const OPTIONS = mcpPreflight;

@@ -30,16 +30,11 @@ export function ConnectionModal({ isOpen, onClose }: ConnectionModalProps) {
 
   if (!isOpen) return null;
 
-  const configSnippet = {
-    mcpServers: {
-      "nikzad-resume": {
-        url: "https://www.nikzad.io/api/sse",
-      },
-    },
-  };
+  const serverUrl = "https://www.nikzad.io/api/mcp";
+  const claudeCodeCommand = `claude mcp add --transport http nikzad-resume ${serverUrl}`;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(JSON.stringify(configSnippet, null, 2));
+    navigator.clipboard.writeText(serverUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -68,7 +63,7 @@ export function ConnectionModal({ isOpen, onClose }: ConnectionModalProps) {
                 Connect to Claude
               </h2>
               <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-                Add Nikzad&apos;s resume agent to Claude Desktop
+                Add Nikzad&apos;s resume agent to Claude
               </p>
             </div>
             <button
@@ -126,37 +121,19 @@ export function ConnectionModal({ isOpen, onClose }: ConnectionModalProps) {
                   Quick Setup
                 </h3>
                 <ol className="space-y-3 text-sm text-stone-700 dark:text-stone-300">
-                  <li className="flex gap-3">
-                    <span className="font-mono font-bold text-stone-900 dark:text-stone-100">
-                      1.
-                    </span>
-                    <span>
-                      Open Claude Desktop and go to Settings → Developer
-                    </span>
-                  </li>
-                  <li className="flex gap-3">
-                    <span className="font-mono font-bold text-stone-900 dark:text-stone-100">
-                      2.
-                    </span>
-                    <span>
-                      Click &quot;Edit Config&quot; to open your MCP
-                      configuration file
-                    </span>
-                  </li>
-                  <li className="flex gap-3">
-                    <span className="font-mono font-bold text-stone-900 dark:text-stone-100">
-                      3.
-                    </span>
-                    <span>
-                      Copy the configuration below and add it to your config
-                    </span>
-                  </li>
-                  <li className="flex gap-3">
-                    <span className="font-mono font-bold text-stone-900 dark:text-stone-100">
-                      4.
-                    </span>
-                    <span>Restart Claude Desktop to activate the server</span>
-                  </li>
+                  {[
+                    "In Claude (web or desktop), open Settings → Connectors",
+                    'Click "Add custom connector" and name it Nikzad\'s Resume',
+                    "Paste the server URL below and click Add",
+                    "Turn the connector on in a chat, then ask about Nikzad",
+                  ].map((step, i) => (
+                    <li key={step} className="flex gap-3">
+                      <span className="font-mono font-bold text-stone-900 dark:text-stone-100">
+                        {i + 1}.
+                      </span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
                 </ol>
               </div>
 
@@ -169,8 +146,17 @@ export function ConnectionModal({ isOpen, onClose }: ConnectionModalProps) {
                     {copied ? "✓ Copied!" : "Copy"}
                   </button>
                 </div>
+                <pre className="overflow-x-auto rounded-lg border border-stone-700 bg-stone-900 p-4 pr-24 font-mono text-xs text-green-400 dark:bg-black">
+                  {serverUrl}
+                </pre>
+              </div>
+
+              <div>
+                <p className="mb-2 text-sm text-stone-700 dark:text-stone-300">
+                  Using Claude Code? Run:
+                </p>
                 <pre className="overflow-x-auto rounded-lg border border-stone-700 bg-stone-900 p-4 font-mono text-xs text-green-400 dark:bg-black">
-                  {JSON.stringify(configSnippet, null, 2)}
+                  {claudeCodeCommand}
                 </pre>
               </div>
 
