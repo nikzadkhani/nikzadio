@@ -3,26 +3,7 @@
 export function Footer() {
   return (
     <footer className="mt-48 border-t border-stone-200 pt-12 pb-12 dark:border-stone-800">
-      <div className="grid grid-cols-1 gap-12 text-sm text-stone-500 md:grid-cols-2 dark:text-stone-400">
-        {/* Status Column */}
-        <div className="space-y-6">
-          <h3 className="mb-4 text-xs font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
-            System Status
-          </h3>
-
-          <div className="space-y-2">
-            <div className="flex items-center gap-3">
-              <span className="h-2 w-2 rounded-full bg-stone-300 dark:bg-stone-700"></span>
-              <span>Brewing: Barrington Gold (Espresso)</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="h-2 w-2 rounded-full bg-stone-300 dark:bg-stone-700"></span>
-              <span>Rotation: Berlioz - Jazz is for ordinary people</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Socials Column */}
+      <div className="text-sm text-stone-500 dark:text-stone-400">
         <div className="space-y-6">
           <h3 className="mb-4 text-xs font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
             Connect
