@@ -176,7 +176,7 @@ export function InteractiveSkills() {
 
                   <div className="space-y-6">
                     <h4 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
-                      Applied Context
+                      Where I&apos;ve used it
                     </h4>
 
                     {relatedExperience.length === 0 &&
