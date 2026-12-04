@@ -6,11 +6,17 @@ import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { SpotlightCard } from "@/ui";
 import { SKILLS, EXPERIENCE, PUBLICATIONS } from "data/portfolio";
-import { formatDate } from "utils/date";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+export const formatYearRange = (start: Date, end?: Date): string => {
+  const from = start.getUTCFullYear();
+  if (!end) return `${from} – Present`;
+  const to = end.getUTCFullYear();
+  return from === to ? `${from}` : `${from} – ${to}`;
+};
 
 export const getDurationInYears = (start: Date, end?: Date): number => {
   const endDate = end || new Date();
@@ -191,7 +197,7 @@ export function InteractiveSkills() {
                               {exp.title}
                             </div>
                             <div className="shrink-0 font-mono text-xs whitespace-nowrap text-stone-400">
-                              {exp.end ? formatDate(exp.end) : "Present"}
+                              {formatYearRange(exp.start, exp.end)}
                             </div>
                           </div>
                           <div className="text-sm text-stone-500">

@@ -21,7 +21,7 @@ description = [
     "Shipped two LLM-powered natural-language features to production in a consumer mobile app, letting users query their own structured records conversationally.",
     "Architected and deployed scalable agentic LLM services to production on Google Kubernetes Engine (GKE), using GCP Vertex AI and LangGraph."
 ]
-skills = ["Python", "Go", "Typescript", "React", "GCP", "Terraform", "Kubernetes", "LLMs", "LangGraph", "Vertex AI", "Docker", "Single SPA", "Github CI/CD"]
+skills = ["Python", "Go", "TypeScript", "React", "GCP", "Terraform", "Kubernetes", "LLMs", "LangGraph", "Vertex AI", "Docker", "single-spa", "GitHub CI/CD"]
 
 [[jobs]]
 company = "Verily"
@@ -35,7 +35,7 @@ description = [
     "Developed a full-stack microservice using gRPC and React to provide embedded Looker dashboards.",
     "Automated the deployment of all GCP-based infrastructure using Terraform and configured GitHub workflows for CI/CD."
 ]
-skills = ["Python", "Go", "Typescript", "React", "GCP", "Terraform", "Kubernetes", "Airflow", "BigQuery", "SQL", "gRPC", "Looker", "Docker", "LangGraph", "Single SPA", "Github CI/CD"]
+skills = ["Python", "Go", "TypeScript", "React", "GCP", "Terraform", "Kubernetes", "Airflow", "BigQuery", "SQL", "gRPC", "Looker", "Docker", "LangGraph", "single-spa", "GitHub CI/CD"]
 
 [[jobs]]
 company = "PathAI"
@@ -45,10 +45,10 @@ start = "2021-12-01"
 end = "2023-06-01"
 location = "Boston, MA"
 description = [
-    "Developed and implemented full stack solutions using Vue.js for frontend and Django for backend.",
-    "Built infrastructure to manage ELT pipelines to aggregate data from APIs/databases to Snowflake data warehouse."
+    "Built full-stack features with a Vue.js frontend and a Django backend.",
+    "Built infrastructure to manage ELT pipelines aggregating data from APIs and databases into a Snowflake data warehouse."
 ]
-skills = ["Python", "Vue.js", "Typescript", "Django", "AWS", "Terraform", "Kubernetes", "Snowflake", "SQL", "Docker", "Gitlab CI/CD"]
+skills = ["Python", "Vue.js", "TypeScript", "Django", "AWS", "Terraform", "Kubernetes", "Snowflake", "SQL", "Docker", "GitLab CI/CD"]
 
 [[jobs]]
 company = "AI4ALL"
@@ -58,7 +58,7 @@ start = "2020-07-01"
 end = "2020-08-01"
 location = "Boston, MA"
 description = [
-    "Contributed to adding additional up-sampling functionality to a custom modular parameter sharing neural network architecture in PyTorch.",
+    "Added up-sampling to a custom modular parameter-sharing neural network architecture in PyTorch.",
     "Coordinated and taught AI classes using Jupyter notebooks."
 ]
 skills = ["Python", "PyTorch", "Jupyter"]
@@ -71,7 +71,7 @@ start = "2018-06-01"
 end = "2018-08-01"
 location = "Shenzhen, China"
 description = [
-    "Collected data on Smartphone camera image quality as a function of smartphone camera settings.",
-    "Developed a predictive model for the amount of noise in smartphone camera when given camera settings."
+    "Collected data on smartphone camera image quality as a function of camera settings.",
+    "Developed a model that predicts image noise in a smartphone camera from its settings."
 ]
 skills = ["MATLAB", "Computer Vision"]

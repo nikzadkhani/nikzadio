@@ -14,10 +14,13 @@ export const metadata: Metadata = {
     template: "%s | Nikzad Khani",
   },
   description:
-    "Software Engineer specializing in Go and Python. Building scalable AI-driven applications and robust data pipelines.",
+    "Senior Software Engineer building recommendation systems at Klaviyo: personalized product serving, vector search and data pipelines in Go and Python.",
   keywords: [
     "Software Engineer",
-    "Full Stack Developer",
+    "Recommendation Systems",
+    "Recommender Systems",
+    "Personalization",
+    "Vector Search",
     "Go",
     "Golang",
     "Python",
@@ -32,7 +35,8 @@ export const metadata: Metadata = {
   creator: "Nikzad Khani",
   openGraph: {
     title: "Nikzad Khani",
-    description: "Software Engineer specializing in Go and Python.",
+    description:
+      "Senior Software Engineer building recommendation systems at Klaviyo.",
     url: baseUrl,
     siteName: "Nikzad Khani",
     locale: "en_US",
@@ -42,14 +46,15 @@ export const metadata: Metadata = {
         url: "/me.jpg",
         width: 1200,
         height: 630,
-        alt: "Nikzad Khani - Software Engineer",
+        alt: "Nikzad Khani - Senior Software Engineer",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Nikzad Khani",
-    description: "Software Engineer specializing in Go and Python.",
+    description:
+      "Senior Software Engineer building recommendation systems at Klaviyo.",
     images: ["/me.jpg"],
     // creator: '@nikzadkhani', // Add if known
   },

@@ -6,7 +6,8 @@ export function JsonLd() {
     "@type": "Person",
     name: "Nikzad Khani",
     url: baseUrl,
-    jobTitle: "Software Engineer",
+    jobTitle: "Senior Software Engineer",
+    worksFor: { "@type": "Organization", name: "Klaviyo" },
     alumniOf: "Boston University",
     sameAs: [
       "https://github.com/nikzadkhani",
@@ -14,7 +15,7 @@ export function JsonLd() {
       // Add other social profiles here if available
     ],
     description:
-      "Software Engineer specializing in Go and Python. Building scalable AI-driven applications and robust data pipelines.",
+      "Senior Software Engineer building recommendation systems at Klaviyo: personalized product serving, vector search and data pipelines in Go and Python.",
   };
 
   return (

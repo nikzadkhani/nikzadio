@@ -1,15 +1,15 @@
 [[skills]]
 category = "LANGUAGES"
-names = ["Python", "Go", "Typescript"]
+names = ["Python", "Go", "TypeScript"]
 
 [[skills]]
 category = "FRONTEND_FRAMEWORKS"
-names = ["React", "Vue.js", "Django", "Single SPA"]
+names = ["React", "Vue.js", "Django", "single-spa"]
 
 [[skills]]
 category = "CLOUD_INFRASTRUCTURE"
-names = ["AWS", "GCP", "Kubernetes", "Docker", "Terraform", "Github CI/CD", "Gitlab CI/CD"]
+names = ["AWS", "GCP", "Kubernetes", "Docker", "Terraform", "GitHub CI/CD", "GitLab CI/CD"]
 
 [[skills]]
 category = "DATA_AI"
-names = ["PyTorch", "Tensorflow", "Pandas", "LangGraph", "Spark", "Airflow", "PostgreSQL", "DynamoDB"]
+names = ["PyTorch", "TensorFlow", "Pandas", "LangGraph", "Spark", "Airflow", "PostgreSQL", "DynamoDB"]
