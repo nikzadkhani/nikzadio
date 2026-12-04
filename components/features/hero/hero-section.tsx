@@ -48,7 +48,7 @@ export function HeroSection() {
           variants={item}
           className="max-w-xl text-xl leading-relaxed text-stone-600 md:text-2xl dark:text-stone-300"
         >
-          Building scalable AI-driven applications and robust data pipelines
+          Building recommendation systems and the data pipelines behind them
           with{" "}
           <span className="font-semibold text-stone-900 dark:text-stone-100">
             Go
@@ -58,6 +58,18 @@ export function HeroSection() {
             Python
           </span>
           .
+        </motion.p>
+
+        <motion.p
+          variants={item}
+          className="max-w-xl text-base leading-relaxed text-stone-500 md:text-lg dark:text-stone-400"
+        >
+          Now a Senior Software Engineer at{" "}
+          <span className="font-semibold text-stone-900 dark:text-stone-100">
+            Klaviyo
+          </span>
+          , serving personalized product recommendations to brands in their
+          emails and on their sites.
         </motion.p>
 
         <motion.div

@@ -43,12 +43,11 @@ export function Sidebar() {
             </h1>
 
             <p className="font-mono text-sm font-bold tracking-wide text-stone-500 dark:text-stone-400">
-              Full Stack Engineer in Boston, MA.
+              Senior Software Engineer in Boston, MA.
             </p>
             <p className="max-w-[280px] text-sm leading-relaxed text-stone-700 dark:text-stone-300">
-              I specialize in building scalable AI-driven applications and
-              robust data pipelines using Go, Python, and cloud-native
-              technologies.
+              I build recommendation systems and the data pipelines behind them,
+              using Go, Python, and cloud-native technologies.
             </p>
           </div>
 

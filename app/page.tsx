@@ -10,12 +10,12 @@ export default function Page() {
     <div className="space-y-16 sm:space-y-32">
       <HeroSection />
 
-      <div id="skills" className="scroll-mt-32">
-        <InteractiveSkills />
-      </div>
-
       <div id="experience" className="scroll-mt-32">
         <ExperienceSection />
+      </div>
+
+      <div id="skills" className="scroll-mt-32">
+        <InteractiveSkills />
       </div>
 
       <div id="education" className="scroll-mt-32">

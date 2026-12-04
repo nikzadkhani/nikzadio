@@ -6,8 +6,8 @@ import { useState } from "react";
 import { ThemeToggle } from "@/ui";
 
 const navItems = [
-  { name: "Skills", path: "#skills" },
   { name: "Experience", path: "#experience" },
+  { name: "Skills", path: "#skills" },
   { name: "Education", path: "#education" },
   { name: "Contact", path: "mailto:hello@nikzad.io", desktopOnly: true },
 ];
