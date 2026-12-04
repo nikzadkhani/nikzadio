@@ -7,8 +7,6 @@ import { formatDate } from "utils/date";
 import { cn } from "@/utils/cn";
 
 export function ExperienceSection() {
-  const [expanded, setExpanded] = useState<number | null>(0); // Default open first
-
   // Grouping logic
   const groupedExperience = EXPERIENCE.reduce(
     (acc, job) => {
@@ -27,13 +25,26 @@ export function ExperienceSection() {
     [] as { company: string; tagline?: string; roles: typeof EXPERIENCE }[]
   );
 
+  // Every company starts open so all roles are visible without a click.
+  const [expanded, setExpanded] = useState<Set<number>>(
+    () => new Set(groupedExperience.map((_, i) => i))
+  );
+
+  const toggle = (index: number) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+
   return (
     <section
       className="sm:mb-32"
       data-name="experience-section"
       id="experience-section"
     >
-      <h2 className="mb-6 ml-1 sm:mb-12 text-sm font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
+      <h2 className="mb-6 ml-1 text-sm font-semibold tracking-widest text-stone-900 uppercase sm:mb-12 dark:text-stone-100">
         Professional History
       </h2>
 
@@ -51,14 +62,15 @@ export function ExperienceSection() {
         viewport={{ once: true, margin: "-50px" }}
       >
         {groupedExperience.map((group, index) => {
-          const isOpen = expanded === index;
+          const isOpen = expanded.has(index);
           return (
             <div
               key={group.company}
               className="border-t border-stone-200 dark:border-stone-800"
             >
               <button
-                onClick={() => setExpanded(isOpen ? null : index)}
+                onClick={() => toggle(index)}
+                aria-expanded={isOpen}
                 className="group flex w-full items-center justify-between gap-4 py-5 text-left sm:py-6"
               >
                 <div className="flex flex-col items-start gap-0.5">
