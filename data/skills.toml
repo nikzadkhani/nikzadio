@@ -12,4 +12,4 @@ names = ["AWS", "GCP", "Kubernetes", "Docker", "Terraform", "Github CI/CD", "Git
 
 [[skills]]
 category = "DATA_AI"
-names = ["PyTorch", "Tensorflow", "Pandas", "LangGraph"]
+names = ["PyTorch", "Tensorflow", "Pandas", "LangGraph", "Spark", "Airflow", "PostgreSQL", "DynamoDB"]

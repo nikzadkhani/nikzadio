@@ -5,8 +5,8 @@ import { motion } from "framer-motion";
 
 export function EducationSection() {
   return (
-    <section className="mb-32" data-name="education-section">
-      <h2 className="mb-8 ml-1 text-sm font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
+    <section className="sm:mb-32" data-name="education-section">
+      <h2 className="mb-6 ml-1 sm:mb-8 text-sm font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
         Education
       </h2>
       <motion.div
@@ -36,8 +36,8 @@ export function EducationSection() {
               </p>
             </div>
             <div className="mt-2 font-mono text-sm text-stone-400 opacity-60 transition-opacity group-hover:opacity-100 md:mt-0">
-              {edu.start.getFullYear()} —{" "}
-              {edu.end ? edu.end.getFullYear() : "Present"}
+              {edu.start.getUTCFullYear()} —{" "}
+              {edu.end ? edu.end.getUTCFullYear() : "Present"}
             </div>
           </div>
         ))}

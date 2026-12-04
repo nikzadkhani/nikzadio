@@ -29,11 +29,11 @@ export function ExperienceSection() {
 
   return (
     <section
-      className="mb-32"
+      className="sm:mb-32"
       data-name="experience-section"
       id="experience-section"
     >
-      <h2 className="mb-12 ml-1 text-sm font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
+      <h2 className="mb-6 ml-1 sm:mb-12 text-sm font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
         Professional History
       </h2>
 
@@ -59,7 +59,7 @@ export function ExperienceSection() {
             >
               <button
                 onClick={() => setExpanded(isOpen ? null : index)}
-                className="group flex w-full items-center justify-between py-6"
+                className="group flex w-full items-center justify-between gap-4 py-5 text-left sm:py-6"
               >
                 <div className="flex flex-col items-start gap-0.5">
                   <h3
@@ -79,9 +79,23 @@ export function ExperienceSection() {
                   )}
                 </div>
 
-                <span className="font-mono text-xs tracking-wider text-stone-400 uppercase">
-                  {isOpen ? "−" : "+"}
-                </span>
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={cn(
+                    "shrink-0 text-stone-400 transition-transform duration-200",
+                    isOpen && "rotate-180"
+                  )}
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
               </button>
 
               <AnimatePresence initial={false} mode="wait">
@@ -103,7 +117,7 @@ export function ExperienceSection() {
                             <h4 className="text-lg font-medium text-stone-900 dark:text-stone-100">
                               {role.title}
                             </h4>
-                            <span className="font-mono text-xs text-stone-500">
+                            <span className="font-mono text-xs whitespace-nowrap text-stone-500">
                               {formatDate(role.start)} —{" "}
                               {role.end ? formatDate(role.end) : "Present"}
                             </span>

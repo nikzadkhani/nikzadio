@@ -95,7 +95,7 @@ export function InteractiveSkills() {
     : { relatedExperience: [], relatedPublications: [], totalYears: 0 };
 
   return (
-    <section className="mb-24" data-name="skills-section">
+    <section className="sm:mb-24" data-name="skills-section">
       <h2 className="text-fluid-h2 mb-12 text-stone-900 dark:text-stone-100">
         Expertise
       </h2>
@@ -186,11 +186,11 @@ export function InteractiveSkills() {
                           key={`exp-${idx}`}
                           className="group relative border-l-2 border-stone-200 pl-4 transition-colors hover:border-stone-400 dark:border-stone-800 dark:hover:border-stone-600"
                         >
-                          <div className="mb-1 flex items-baseline justify-between">
-                            <div className="font-medium text-stone-900 dark:text-stone-100">
+                          <div className="mb-1 flex items-baseline justify-between gap-4">
+                            <div className="min-w-0 font-medium text-stone-900 dark:text-stone-100">
                               {exp.title}
                             </div>
-                            <div className="font-mono text-xs text-stone-400">
+                            <div className="shrink-0 font-mono text-xs whitespace-nowrap text-stone-400">
                               {exp.end ? formatDate(exp.end) : "Present"}
                             </div>
                           </div>
@@ -205,12 +205,12 @@ export function InteractiveSkills() {
                           key={`pub-${idx}`}
                           className="group relative border-l-2 border-stone-200 pl-4 transition-colors hover:border-stone-400 dark:border-stone-800 dark:hover:border-stone-600"
                         >
-                          <div className="mb-1 flex items-baseline justify-between">
-                            <div className="font-medium text-stone-900 dark:text-stone-100">
+                          <div className="mb-1 flex items-baseline justify-between gap-4">
+                            <div className="min-w-0 font-medium text-stone-900 dark:text-stone-100">
                               {pub.title}
                             </div>
-                            <div className="font-mono text-xs text-stone-400">
-                              {pub.date.getFullYear()}
+                            <div className="shrink-0 font-mono text-xs whitespace-nowrap text-stone-400">
+                              {pub.date.getUTCFullYear()}
                             </div>
                           </div>
                           <div className="text-sm text-stone-500">

@@ -1,17 +1,30 @@
 {
   "name": "Nikzad Khani",
   "title": "Senior Software Engineer",
-  "bio": "Senior Backend Engineer specializing in Go, Serverless, and Web Scraping. Currently engineering LLM-powered features for healthcare at Verily.",
+  "bio": "Senior Software Engineer working in Python and Go. Currently building the systems that serve personalized product recommendations at Klaviyo.",
   "jobs": [
     {
-      "company": "Verily",
-      "tagline": "Alphabet's precision health subsidiary",
+      "company": "Klaviyo",
+      "tagline": "B2C CRM and marketing platform",
       "title": "Senior Software Engineer",
-      "start": "2025-05-01",
+      "start": "2026-08-01",
       "location": "Boston, MA",
       "description": [
-        "Engineered and launched two distinct LLM-powered features for the Verily Me mobile application, enabling users to query personal healthcare data via natural language.",
-        "Architected and deployed scalable, agentic AI models to production on Google Kubernetes Engine (GKE), leveraging GCP Vertex AI and LangGraph."
+        "Building the systems that serve personalized product recommendations to brands on Klaviyo, in their emails and on their sites.",
+        "Optimized the team's vector database, cutting p99 latency by 10x."
+      ],
+      "skills": ["Python", "Go", "AWS", "PostgreSQL", "DynamoDB", "Spark", "EMR", "Airflow"]
+    },
+    {
+      "company": "Verily",
+      "tagline": "Life sciences at Alphabet",
+      "title": "Senior Software Engineer",
+      "start": "2025-05-01",
+      "end": "2026-08-01",
+      "location": "Boston, MA",
+      "description": [
+        "Shipped two LLM-powered natural-language features to production in a consumer mobile app, letting users query their own structured records conversationally.",
+        "Architected and deployed scalable agentic LLM services to production on Google Kubernetes Engine (GKE), using GCP Vertex AI and LangGraph."
       ],
       "skills": [
         "Python",
@@ -31,13 +44,13 @@
     },
     {
       "company": "Verily",
-      "tagline": "Alphabet's precision health subsidiary",
+      "tagline": "Life sciences at Alphabet",
       "title": "Software Engineer III",
       "start": "2023-07-01",
       "end": "2025-05-01",
       "location": "Boston, MA",
       "description": [
-        "Built and orchestrated robust data pipelines with Airflow, processing hundreds of thousands of FHIR records daily into BigQuery.",
+        "Built and orchestrated Airflow data pipelines ingesting hundreds of thousands of structured records a day into BigQuery.",
         "Developed a full-stack microservice using gRPC and React to provide embedded Looker dashboards.",
         "Automated the deployment of all GCP-based infrastructure using Terraform and configured GitHub workflows for CI/CD."
       ],
@@ -62,7 +75,7 @@
     },
     {
       "company": "PathAI",
-      "tagline": "AI-powered pathology diagnostics",
+      "tagline": "Machine learning and computer vision",
       "title": "Software Engineer I",
       "start": "2021-12-01",
       "end": "2023-06-01",
@@ -100,7 +113,7 @@
     },
     {
       "company": "SenseTime 商汤科技",
-      "tagline": "Computer vision research lab",
+      "tagline": "Computer vision and AI research",
       "title": "Research Intern",
       "start": "2018-06-01",
       "end": "2018-08-01",
@@ -143,7 +156,16 @@
     },
     {
       "category": "DATA_AI",
-      "names": ["PyTorch", "Tensorflow", "Pandas", "LangGraph"]
+      "names": [
+        "PyTorch",
+        "Tensorflow",
+        "Pandas",
+        "LangGraph",
+        "Spark",
+        "Airflow",
+        "PostgreSQL",
+        "DynamoDB"
+      ]
     }
   ],
   "publications": [
