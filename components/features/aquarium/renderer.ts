@@ -16,39 +16,15 @@ import {
   transformPoint,
   translation,
 } from "./matrix";
-import {
-  type Primitives,
-  FOOD_RADIUS,
-  fishEyes,
-  fishHead,
-  fishTail,
-  foodModel2021,
-  kelp,
-  pellet,
-  sharkHead,
-  sharkTail,
-} from "./models";
 import type { Look, RGB } from "./looks";
-import type { Body, World } from "./sim";
+import type { World } from "./sim";
+import { duneHeight, floorY } from "./ground";
+import { type Painter, drawScene } from "./creatures";
+
+export { duneHeight, floorY } from "./ground";
+export { FOOD_SCALE, placeBody } from "./creatures";
 
 export const FOV = 40;
-const FISH_RADIUS = 0.3; // fish scale 0.16 x body length ~1.8
-const SHARK_RADIUS = 1.3;
-export const FOOD_SCALE = 0.12;
-
-export function floorY(world: World): number {
-  return -world.box.y - 0.12;
-}
-
-/** gentle sand dunes; flatter in the middle of the tank */
-export function duneHeight(x: number, z: number): number {
-  const edge = Math.min(1, (x * x) / 9 + (z * z) / 6);
-  return (
-    (0.035 + 0.05 * edge) * Math.sin(x * 1.3 + z * 0.4) +
-    0.03 * Math.sin(z * 2.1 - x * 0.7) +
-    0.015 * Math.sin(x * 3.7 + z * 2.9)
-  );
-}
 
 export interface RenderView {
   /** looks for the left and right side; equal for a single view */
@@ -235,17 +211,23 @@ void main() {
   gl_FragColor = vec4(uCol, a * uAlpha);
 }`;
 
-/** where the kelp blades stand: x, z, segments, phase */
-export const KELP = [
-  [-1.7, -1.2, 9, 0.0],
-  [-1.25, -1.45, 7, 1.7],
-  [-0.4, -1.5, 8, 2.9],
-  [0.9, -1.35, 9, 4.1],
-  [1.55, -1.1, 7, 5.3],
-  [1.9, -0.4, 6, 0.8],
-  [-2.0, -0.2, 6, 3.6],
-  [0.25, -1.7, 10, 6.2],
-];
+/** where bubbles rise from: x, z */
+export const BUBBLES: Record<World["theme"], [number, number][]> = {
+  reef: [
+    [-1.0, -0.45],
+    [1.25, -1.1],
+    [-1.75, -1.15],
+    [0.75, -0.55],
+  ],
+  kelp: [
+    [-1.6, -1.2],
+    [-0.85, -1.45],
+    [0.1, -1.3],
+    [1.0, -1.5],
+    [1.7, -1.0],
+  ],
+  deep: [[0, 0]],
+};
 
 export interface CameraOut {
   view: Mat4;
@@ -278,15 +260,6 @@ export function computeCamera(
     o.eye[1] = inv[13];
     o.eye[2] = inv[14];
   }
-}
-
-/** Component.draw from 2021: translate, rotate, scale */
-export function placeBody(stack: MatrixStack, b: Body): void {
-  stack.translate(b.x, b.y, b.z);
-  stack.rotate(b.ay, 0, 1, 0); // fix: yaw first, then pitch (2021 did X then Y and rolled belly-up)
-  stack.rotate(b.ax, 1, 0, 0);
-  stack.rotate(b.az, 0, 0, 1);
-  stack.scale(b.s, b.s, b.s);
 }
 
 /** unproject a canvas pixel onto the plane z = 0 */
@@ -447,7 +420,7 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
       X0 = -7,
       X1 = 7,
       Z0 = -6,
-      Z1 = 3.5;
+      Z1 = 7;
     const p: number[] = [],
       n: number[] = [],
       i: number[] = [];
@@ -520,7 +493,13 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
     drawCalls++;
   };
 
-  const prim: Primitives = {
+  const prim: Painter = {
+    lod: 1,
+    color(c, glow = 0, belly = 0) {
+      gl.uniform3f(meshP.u("uCol"), c[0], c[1], c[2]);
+      gl.uniform1f(meshP.u("uGlow"), glow);
+      gl.uniform1f(meshP.u("uBelly"), belly);
+    },
     sphere(r, sl, st) {
       stack.push();
       stack.scale(r, r, r);
@@ -535,10 +514,7 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
     },
   };
 
-  const setColor = (c: RGB, glow = 0) => {
-    gl.uniform3f(meshP.u("uCol"), c[0], c[1], c[2]);
-    gl.uniform1f(meshP.u("uGlow"), glow);
-  };
+  const setColor = (c: RGB, glow = 0) => prim.color(c, glow, 0);
 
   /** horizontal pixel span of a sphere of radius r at (x, y, z), for culling one side of the split */
   const spanX = (
@@ -557,8 +533,6 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
     const [a, b] = spanX(x, y, z, r);
     return b >= regionLo && a <= regionHi;
   };
-
-  /** Component.draw from 2021: translate, rotate, scale, then the displayable and children */
 
   const ensureTankLines = (world: World) => {
     const b = world.box,
@@ -662,86 +636,20 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
       stack.pop();
     }
 
-    // kelp, built segment by segment on the matrix stack
-    if (look.kelp) {
-      setColor(look.kelp);
-      for (const [kx, kz, n, ph] of KELP) {
-        if (!visible(kx, fy + n * 0.11, kz, n * 0.13)) continue;
-        stack.push();
-        stack.translate(kx, fy + duneHeight(kx, kz) - 0.02, kz);
-        kelp(stack, prim, n, 0.22, (i) => [
-          Math.sin(t * 0.7 + ph + i * 0.45) * 3.5,
-          Math.sin(t * 0.55 + ph * 1.3 + i * 0.4) * 5 + (kx > 0 ? -2 : 2),
-        ]);
-        stack.pop();
-      }
-    }
-
-    // food
-    const food2021 = look.id === "2021";
-    setColor(look.food, look.foodGlow);
-    for (const o of world.food) {
-      if (!visible(o.x, o.y, o.z, 0.1)) continue;
-      stack.push();
-      stack.translate(o.x, o.y, o.z);
-      stack.rotate(o.spin, 0, 1, 0);
-      stack.rotate(Math.sin(o.spin * 0.05) * 20, 1, 0, 0);
-      stack.scale(FOOD_SCALE, FOOD_SCALE, FOOD_SCALE);
-      if (food2021) {
-        stack.translate(0, -FOOD_RADIUS * 1.5, 0);
-        foodModel2021(stack, prim);
-      } else pellet(stack, prim);
-      stack.pop();
-    }
-
-    // fish
-    gl.uniform1f(meshP.u("uBelly"), look.belly);
-    for (const f of world.fish) {
-      if (!visible(f.x, f.y, f.z, FISH_RADIUS)) continue;
-      const col = look.fish[f.tone % look.fish.length];
-      const glow =
-        look.glow * Math.min(1, f.glow + (f.id === watchedId ? 0.45 : 0));
-      setColor(col, glow);
-      stack.push();
-      placeBody(stack, f);
-      if (f.id === world.watchedId) {
+    // scenery, food, animals and sharks, all on the matrix stack
+    drawScene({
+      world,
+      look,
+      t,
+      stack,
+      p: prim,
+      visible,
+      highlight: watchedId,
+      onWatched(m) {
         watchedMatrix = watchedMatrix ?? new Float32Array(16);
-        watchedMatrix.set(stack.current);
-      }
-      fishHead(stack, prim);
-      stack.push();
-      stack.rotate(f.tailAy, 0, 1, 0);
-      stack.rotate(f.tailAy * 0.5, 0, 0, 1);
-      fishTail(stack, prim);
-      stack.pop();
-      if (look.eyes) {
-        gl.uniform1f(meshP.u("uBelly"), 0);
-        setColor(look.eyes, look.id === "abyss" ? 0.8 : 0);
-        fishEyes(stack, prim);
-        gl.uniform1f(meshP.u("uBelly"), look.belly);
-      }
-      stack.pop();
-    }
-
-    // shark
-    if (world.sharkOn) {
-      setColor(look.shark, 0);
-      for (const s of world.sharks) {
-        if (!visible(s.x, s.y, s.z, SHARK_RADIUS)) continue;
-        stack.push();
-        placeBody(stack, s);
-        stack.push();
-        stack.rotate(s.headAy, 0, 1, 0);
-        sharkHead(stack, prim);
-        stack.pop();
-        stack.push();
-        stack.rotate(s.tailAy, 0, 1, 0);
-        stack.rotate(s.tailAy * 0.5, 0, 0, 1);
-        sharkTail(stack, prim);
-        stack.pop();
-        stack.pop();
-      }
-    }
+        watchedMatrix.set(m);
+      },
+    });
     gl.uniform1f(meshP.u("uBelly"), 0);
 
     // soft shadows on the sand
@@ -763,10 +671,10 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
         stack.pop();
       };
       for (const f of world.fish)
-        if (visible(f.x, fy, f.z, 0.3)) shade(f.x, f.y, f.z, 0.22);
+        if (visible(f.x, fy, f.z, f.s * 2)) shade(f.x, f.y, f.z, f.s * 1.3);
       if (world.sharkOn)
         for (const s of world.sharks)
-          if (visible(s.x, fy, s.z, 1)) shade(s.x, s.y, s.z, 0.75);
+          if (visible(s.x, fy, s.z, 1)) shade(s.x, s.y, s.z, s.s * 1.8);
       gl.uniform1f(meshP.u("uAlpha"), 1);
       gl.uniform1i(meshP.u("uMode"), 0);
       gl.depthMask(true);
@@ -808,7 +716,8 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
       let n = 0;
       if (look.bubbles) {
         for (let i = 0; i < 28; i++) {
-          const src = KELP[i % KELP.length];
+          const srcs = BUBBLES[world.theme];
+          const src = srcs[i % srcs.length];
           const v = 0.25 + ((i * 0.37) % 0.3);
           const y = fy + ((t * v + i * 0.71) % H);
           pointData[n * 4] =
@@ -845,7 +754,7 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
           pointData.subarray(start * 4, n * 4)
         );
         gl.uniform3fv(pointP.u("uCol"), look.motes);
-        gl.uniform1f(pointP.u("uAlpha"), look.id === "abyss" ? 0.85 : 0.45);
+        gl.uniform1f(pointP.u("uAlpha"), look.id === "deep" ? 0.85 : 0.45);
         gl.uniform1f(pointP.u("uRing"), 0);
         gl.drawArrays(gl.POINTS, start, n - start);
         drawCalls++;

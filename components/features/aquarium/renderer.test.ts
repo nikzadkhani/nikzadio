@@ -1,32 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { createRenderer } from "./renderer";
 import { LOOKS } from "./looks";
-import { createWorld, feed, step } from "./sim";
+import { THEME_IDS, createWorld, feed, step } from "./sim";
 import { fakeGL } from "./fake-gl.test-util";
 
 const canvas = () => ({ width: 0, height: 0 }) as HTMLCanvasElement;
 
 describe("renderer", () => {
-  it("draws every look without bad matrices", () => {
+  it("draws every theme, old and new, without bad matrices", () => {
     const { gl, log } = fakeGL();
     const r = createRenderer(canvas(), gl);
     r.resize(800, 450);
-    const w = createWorld();
-    feed(w, 0, 1);
-    for (const look of Object.values(LOOKS)) {
-      log.draws = 0;
-      r.render(w, {
-        left: look,
-        right: look,
-        split: 1,
-        time: 3,
-        yaw: 2,
-        highlight: w.watchedId,
-      });
-      expect(log.draws).toBeGreaterThan(40);
-      expect(log.badMatrix).toBe(0);
+    for (const theme of THEME_IDS) {
+      const w = createWorld({ theme });
+      feed(w, 0, 1);
+      for (let i = 0; i < 90; i++) step(w);
+      for (const look of [LOOKS["2021"], LOOKS[theme]]) {
+        log.draws = 0;
+        r.render(w, {
+          left: look,
+          right: look,
+          split: 1,
+          time: 3,
+          yaw: 2,
+          highlight: w.watchedId,
+        });
+        expect(log.draws).toBeGreaterThan(40);
+        expect(log.badMatrix).toBe(0);
+      }
+      expect(r.watchedMatrix).not.toBeNull();
     }
-    expect(r.watchedMatrix).not.toBeNull();
+  });
+
+  it("the new look draws far more parts than the 2021 one", () => {
+    const { gl, log } = fakeGL();
+    const r = createRenderer(canvas(), gl);
+    r.resize(800, 450);
+    for (const theme of THEME_IDS) {
+      const w = createWorld({ theme });
+      const count = (look: (typeof LOOKS)["2021"]) => {
+        log.draws = 0;
+        r.render(w, {
+          left: look,
+          right: look,
+          split: 1,
+          time: 1,
+          yaw: 0,
+          highlight: -1,
+        });
+        return log.draws;
+      };
+      expect(count(LOOKS[theme])).toBeGreaterThan(count(LOOKS["2021"]) * 2);
+    }
   });
 
   it("compare mode scissors two halves and skips fish that sit wholly on the other side", () => {
@@ -36,8 +61,8 @@ describe("renderer", () => {
     const w = createWorld();
     for (let i = 0; i < 120; i++) step(w);
     r.render(w, {
-      left: LOOKS.lagoon,
-      right: LOOKS.lagoon,
+      left: LOOKS.reef,
+      right: LOOKS.reef,
       split: 1,
       time: 1,
       yaw: 0,
@@ -48,7 +73,7 @@ describe("renderer", () => {
     log.scissors.length = 0;
     r.render(w, {
       left: LOOKS["2021"],
-      right: LOOKS.lagoon,
+      right: LOOKS.reef,
       split: 0.5,
       time: 1,
       yaw: 0,
@@ -68,8 +93,8 @@ describe("renderer", () => {
     r.resize(800, 450);
     const w = createWorld();
     r.render(w, {
-      left: LOOKS.lagoon,
-      right: LOOKS.lagoon,
+      left: LOOKS.reef,
+      right: LOOKS.reef,
       split: 1,
       time: 0,
       yaw: 0,

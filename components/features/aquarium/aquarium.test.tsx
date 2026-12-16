@@ -70,22 +70,37 @@ describe("Aquarium", () => {
     expect(lose).toHaveBeenCalled();
   });
 
-  it("2021 mode hides the divider and picking a look brings compare back", () => {
+  it("2021 mode hides the divider and picking a theme brings compare back", () => {
     stubContext(fakeGL().gl);
     render(<Aquarium />);
     expect(screen.queryByRole("slider")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "2021" }));
     expect(screen.queryByRole("slider")).toBeNull();
-    const lagoon = screen.getByRole("radio", { name: "Lagoon" });
-    fireEvent.click(lagoon);
-    expect(lagoon.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("radiogroup", { name: "Face-lift" })).toBeTruthy();
+    const kelp = screen.getByRole("radio", { name: "Kelp forest" });
+    fireEvent.click(kelp);
+    expect(kelp.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radiogroup", { name: "Theme" })).toBeTruthy();
+    expect(screen.getByText(/Garibaldi\./)).toBeTruthy();
     expect(
       screen
         .getByRole("button", { name: "Compare" })
         .getAttribute("aria-pressed")
     ).toBe("true");
     expect(screen.queryByRole("slider")).toBeTruthy();
+  });
+
+  it("the deep sea has no shark, and each theme lists who lives there", () => {
+    stubContext(null);
+    render(<Aquarium />);
+    expect(screen.getByRole("button", { name: "Shark" })).toBeTruthy();
+    expect(screen.getByText(/Clownfish\./)).toBeTruthy();
+    expect(screen.getByText(/Blacktip reef shark\./)).toBeTruthy();
+    act(() => {
+      fireEvent.click(screen.getByRole("radio", { name: "Deep sea" }));
+    });
+    expect(screen.queryByRole("button", { name: "Shark" })).toBeNull();
+    expect(screen.getByText(/Anglerfish\./)).toBeTruthy();
+    expect(screen.queryByText(/shark\./i)).toBeNull();
   });
 
   it("Math opens the live matrix card", () => {

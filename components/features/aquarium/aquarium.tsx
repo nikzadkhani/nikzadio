@@ -8,7 +8,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useTheme } from "next-themes";
 import { cn } from "@/utils/cn";
 import {
   Dock,
@@ -19,10 +18,21 @@ import {
   Stage,
   StatChip,
 } from "@/features/playground";
-import { LOOKS, NEW_LOOKS, type LookId } from "./looks";
+import { LOOKS } from "./looks";
 import { createRenderer, type Renderer } from "./renderer";
 import { createRenderer2D } from "./renderer2d";
-import { createWorld, feed, step, watchedFish, type World } from "./sim";
+import {
+  SHARKS,
+  SPECIES,
+  THEMES,
+  THEME_IDS,
+  createWorld,
+  feed,
+  step,
+  watchedFish,
+  type ThemeId,
+  type World,
+} from "./sim";
 
 export type ViewMode = "2021" | "compare" | "new";
 
@@ -46,6 +56,9 @@ export function describeMatrix(m: Float32Array, world: World): string {
   ].join("\n");
 }
 
+const animalCount = (t: ThemeId) =>
+  THEMES[t].animals.reduce((n, [, k]) => n + k, 0);
+
 const REDUCED = "(prefers-reduced-motion: reduce)";
 function subscribeReduced(cb: () => void) {
   const mq = window.matchMedia?.(REDUCED);
@@ -61,16 +74,15 @@ function usePrefersReducedMotion(): boolean {
 }
 
 export function Aquarium({ seed }: { seed?: number } = {}) {
-  const { resolvedTheme } = useTheme();
   const reducedMotion = usePrefersReducedMotion();
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const worldRef = useRef<World>(createWorld({ seed }));
+  const worldRef = useRef<World>(createWorld({ seed, theme: "reef" }));
   const rendererRef = useRef<Renderer | null>(null);
 
   const [mode, setMode] = useState<ViewMode>("compare");
-  const [pickedLook, setPickedLook] = useState<LookId | null>(null);
+  const [theme, setTheme] = useState<ThemeId>("reef");
   const [split, setSplit] = useState(0.5);
   const [paused, setPaused] = useState(false);
   const [calm, setCalm] = useState(false);
@@ -79,7 +91,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
   const [failed, setFailed] = useState<string | null>(null);
   const [simple, setSimple] = useState(false);
   const [stats, setStats] = useState({
-    fish: 9,
+    fish: animalCount("reef"),
     fed: 0,
     eaten: 0,
     caught: 0,
@@ -88,8 +100,9 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
   const [matrixText, setMatrixText] = useState("");
   const [announce, setAnnounce] = useState("");
 
-  const newLook: LookId =
-    pickedLook ?? (resolvedTheme === "dark" ? "abyss" : "lagoon");
+  const newLook = theme;
+  const hasShark = THEMES[theme].shark !== null;
+  const sharkHunts = hasShark && SHARKS[THEMES[theme].shark!].hunts;
   const calmNow = calm || reducedMotion;
 
   // everything the frame loop reads, kept in a ref so the loop never restarts on a state change
@@ -126,7 +139,6 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     const canvas = canvasRef.current,
       wrap = wrapRef.current;
     if (!canvas || !wrap) return;
-    const world = worldRef.current;
     let gl: WebGLRenderingContext | null = null;
     try {
       gl = (canvas.getContext("webgl", {
@@ -224,6 +236,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
       if (!renderer) return;
       const left = LOOKS[s.mode === "new" ? s.newLook : "2021"];
       const right = LOOKS[s.mode === "2021" ? "2021" : s.newLook];
+      const world = worldRef.current;
       renderer.render(world, {
         left,
         right,
@@ -241,6 +254,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
       raf = 0;
       if (!running) return;
       const s = live.current;
+      const world = worldRef.current;
       const dt = last ? Math.min(100, now - last) : 16;
       last = now;
       world.sharkOn = s.shark;
@@ -368,6 +382,26 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     };
   }, []);
 
+  // ---------- themes ----------
+  const pickTheme = (id: ThemeId) => {
+    if (id === theme) return;
+    const old = worldRef.current;
+    const w = createWorld({ seed, theme: id });
+    w.sharkOn = old.sharkOn;
+    w.calm = old.calm;
+    worldRef.current = w;
+    setTheme(id);
+    setStats((s) => ({
+      ...s,
+      fish: w.fish.length,
+      fed: 0,
+      eaten: 0,
+      caught: 0,
+    }));
+    if (mode === "2021") setMode("compare");
+    setAnnounce(`${THEMES[id].label}. ${w.fish.length} animals in the tank.`);
+  };
+
   // ---------- feeding ----------
   const dropAt = useCallback((x: number, y: number) => {
     feed(worldRef.current, x, y);
@@ -375,7 +409,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     const fed = worldRef.current.stats.fed;
     setStats((s) => ({ ...s, fed }));
     setAnnounce(
-      `Food dropped. ${worldRef.current.fish.length} fish in the tank.`
+      `Food dropped. ${worldRef.current.fish.length} animals in the tank.`
     );
     if (live.current.paused) setPaused(false);
   }, []);
@@ -485,26 +519,25 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
         <Stage label="Aquarium" className="p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-1">
             <Segmented
-              label="Face-lift"
-              value={newLook}
-              options={NEW_LOOKS.map((id) => ({
+              label="Theme"
+              value={theme}
+              options={THEME_IDS.map((id) => ({
                 value: id,
-                label: LOOKS[id].label,
+                label: THEMES[id].label,
               }))}
-              onChange={(id) => {
-                setPickedLook(id);
-                if (mode === "2021") setMode("compare");
-              }}
-              className="w-full max-w-xs sm:w-64"
+              onChange={pickTheme}
+              className="w-full max-w-sm sm:w-80"
             />
             <div className="flex flex-wrap gap-x-5 gap-y-1" aria-live="off">
-              <StatChip label="Fish" value={stats.fish} />
+              <StatChip label="Animals" value={stats.fish} />
               <StatChip
                 label="Fed"
                 value={stats.fed}
                 tone={stats.eaten > 0 ? "good" : "neutral"}
               />
-              {shark && <StatChip label="Caught" value={stats.caught} />}
+              {shark && sharkHunts && (
+                <StatChip label="Caught" value={stats.caught} />
+              )}
             </div>
           </div>
 
@@ -518,7 +551,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             <canvas
               ref={canvasRef}
               role="img"
-              aria-label={`A 3D fish tank${mode === "compare" ? ", the 2021 version on the left and the " + look.label + " face-lift on the right" : ""}. Tap the water, or press Feed, to drop food.`}
+              aria-label={`A 3D ${look.label.toLowerCase()} tank${mode === "compare" ? ", drawn the 2021 way on the left and the new way on the right" : ""}. Tap the water, or press Feed, to drop food.`}
               className="absolute inset-0 h-full w-full cursor-crosshair touch-manipulation"
               onPointerDown={onPointerDown}
               onPointerUp={onPointerUp}
@@ -558,7 +591,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
                     <div
                       role="slider"
                       tabIndex={0}
-                      aria-label="Divider between the 2021 tank and the face-lift"
+                      aria-label="Divider between the 2021 tank and the new one"
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={Math.round(split * 100)}
@@ -619,9 +652,11 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
           >
             Calm
           </DockButton>
-          <DockButton pressed={shark} onClick={() => setShark((s) => !s)}>
-            Shark
-          </DockButton>
+          {hasShark && (
+            <DockButton pressed={shark} onClick={() => setShark((s) => !s)}>
+              Shark
+            </DockButton>
+          )}
           <DockButton
             pressed={showMath}
             onClick={() => {
@@ -662,34 +697,30 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
         ) : (
           <InfoCard title="The math behind it">
             <p>
-              Nothing here comes from a 3D library. Every fin and body is a
-              sphere or cone placed with push, translate, rotate, scale and pop,
-              the way the 2021 OpenGL code did it. Press{" "}
+              Every body, fin, coral branch and kelp blade is a sphere or cone
+              placed with push, translate, rotate, scale and pop, the way the
+              2021 OpenGL code did it. Press{" "}
               <span className="font-medium">Math</span> to watch one fish&apos;s
               matrix change as it swims.
             </p>
           </InfoCard>
         )}
-        <InfoCard title={`What the ${look.label} face-lift changes`}>
-          <ul className="list-disc space-y-1 pl-5">
-            <li>
-              Soft sky and fill light in place of one flat light on black.
-            </li>
-            <li>
-              Highlights, rim light and a paler belly, so the bodies read as
-              round.
-            </li>
-            <li>
-              {look.caustics > 0.3
-                ? "Moving caustics, sun shafts and sand dunes."
-                : look.id === "abyss"
-                  ? "Fish and food that glow in deep water."
-                  : "Soft shadows on a pale floor."}
-            </li>
-            <li>
-              Eyes, sea grass and bubbles; the fish models and matrices are the
-              same.
-            </li>
+        <InfoCard title="Who lives here">
+          <ul className="space-y-1.5">
+            {THEMES[theme].animals.map(([id]) => (
+              <li key={id}>
+                <span className="font-medium">{SPECIES[id].name}.</span>{" "}
+                {SPECIES[id].note}
+              </li>
+            ))}
+            {hasShark && (
+              <li>
+                <span className="font-medium">
+                  {SHARKS[THEMES[theme].shark!].name}.
+                </span>{" "}
+                {SHARKS[THEMES[theme].shark!].note}
+              </li>
+            )}
           </ul>
         </InfoCard>
       </div>
