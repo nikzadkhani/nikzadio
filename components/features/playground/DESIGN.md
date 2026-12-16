@@ -21,13 +21,18 @@ identical everywhere, and only what sits inside the stage changes.
 - Hub pictures live in `public/playground/previews/<slug>.jpg`, 1200×900.
   Boards and grids sit whole on stone-100; photos and screens fill the
   frame. Take them from the real page, never draw a stand-in.
+- Every page links its code in one place: pass `source` to the shell and it
+  shows "Code on GitHub ↗" at the top right, across from the back link. A
+  page rebuilt from an old project links that project's repo; a new one
+  links its folder in this repo. Don't repeat the link in the notes. Hub
+  tiles carry no code link, because each tile is already one link.
 
 ## Who owns what
 
 | Layer       | Owner           | What it is                                                                                            |
 | ----------- | --------------- | ----------------------------------------------------------------------------------------------------- |
 | Site chrome | the site        | Top nav, theme, fonts. Unchanged by the Playground.                                                   |
-| Frame       | `playground/`   | Hub gallery, back link, title, lede, notes, previous and next.                                        |
+| Frame       | `playground/`   | Hub gallery, back link, code link, title, lede, notes, previous and next.                             |
 | Controls    | `playground/`   | `Stage`, `Dock`, `DockButton`, `StatChip` (a plain readout), `InfoCard` (a ruled note), `HowItWorks`. |
 | Instrument  | each experiment | What is drawn inside the `Stage`: the grid, the canvas, the terminal text.                            |
 
