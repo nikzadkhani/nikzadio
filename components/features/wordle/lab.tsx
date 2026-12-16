@@ -516,7 +516,7 @@ function Leaderboard({
         )}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[36rem] text-sm">
+        <table className="w-full text-sm sm:min-w-[36rem]">
           <thead>
             <tr className="border-b border-stone-200 text-left text-xs text-stone-500 dark:border-stone-800 dark:text-stone-400">
               <th scope="col" className="py-2 pr-4 font-medium">
@@ -531,7 +531,7 @@ function Leaderboard({
               <th scope="col" className="py-2 pr-4 text-right font-medium">
                 Worst game
               </th>
-              <th scope="col" className="py-2 font-medium">
+              <th scope="col" className="hidden py-2 font-medium sm:table-cell">
                 Guesses needed, 1 to 7+
               </th>
             </tr>
@@ -543,7 +543,10 @@ function Leaderboard({
               const isSelected = r.id === selected;
               return (
                 <tr key={r.id} className="align-middle">
-                  <th scope="row" className="py-2.5 pr-4 text-left font-normal">
+                  <th
+                    scope="row"
+                    className="py-2.5 pr-3 text-left font-normal sm:pr-4"
+                  >
                     <button
                       type="button"
                       onClick={() => onSelect(r.id)}
@@ -579,7 +582,7 @@ function Leaderboard({
                   <td className="py-2.5 pr-4 text-right font-mono text-stone-900 tabular-nums dark:text-stone-100">
                     {r.worst}
                   </td>
-                  <td className="py-2.5">
+                  <td className="hidden py-2.5 sm:table-cell">
                     <span
                       className="flex h-6 items-end gap-0.5"
                       role="img"
