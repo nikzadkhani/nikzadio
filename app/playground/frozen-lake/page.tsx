@@ -22,9 +22,8 @@ export default function FrozenLakePage() {
       }
       meta={
         <>
-          Tabular Q-learning
-          <br />
-          Runs in your browser
+          <p>Tabular Q-learning</p>
+          <p>Runs in your browser</p>
         </>
       }
       notes={

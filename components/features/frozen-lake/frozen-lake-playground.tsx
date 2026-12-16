@@ -7,6 +7,7 @@ import {
   DockButton,
   DockDivider,
   InfoCard,
+  Segmented,
   Stage,
   StatChip,
 } from "@/features/playground";
@@ -377,7 +378,7 @@ export function FrozenLakePlayground() {
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
       <div>
         <Stage label="Frozen Lake" className="pb-12 sm:pb-14">
-          <div className="mb-4 flex flex-wrap justify-center gap-2">
+          <div className="mb-4 flex flex-wrap justify-center gap-x-5 gap-y-1">
             <StatChip
               label="Episodes"
               value={agent.episodes.toLocaleString()}
@@ -599,7 +600,7 @@ export function FrozenLakePlayground() {
             <Segmented
               label="Agent"
               value={variant}
-              onChange={(v) => changeVariant(v as Variant)}
+              onChange={changeVariant}
               options={[
                 { value: "fixed", label: "Fixed" },
                 { value: "original", label: "2021 as written" },
@@ -613,51 +614,6 @@ export function FrozenLakePlayground() {
           </div>
         </InfoCard>
       </aside>
-    </div>
-  );
-}
-
-function Segmented({
-  label,
-  value,
-  options,
-  onChange,
-  hint,
-}: {
-  label: string;
-  value: string;
-  options: { value: string; label: string; disabled?: boolean }[];
-  onChange: (v: string) => void;
-  hint?: string;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label}>
-      <div className="mb-1 text-xs font-medium text-stone-500 dark:text-stone-400">
-        {label}
-      </div>
-      <div className="flex rounded-full border border-stone-200 bg-stone-100 p-0.5 dark:border-stone-800 dark:bg-stone-900">
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={o.value === value}
-            disabled={o.disabled}
-            onClick={() => onChange(o.value)}
-            className={cn(
-              "flex-1 rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-40",
-              o.value === value
-                ? "bg-white text-stone-900 shadow-sm dark:bg-stone-700 dark:text-white"
-                : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white"
-            )}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-      {hint && (
-        <p className="mt-1 text-[11px] leading-snug text-stone-500">{hint}</p>
-      )}
     </div>
   );
 }
