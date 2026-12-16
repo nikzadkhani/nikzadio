@@ -51,6 +51,15 @@ export const experiments: Experiment[] = [
     art: "tank",
     live: false,
   },
+
+  {
+    slug: "wordle",
+    title: "Wordle solvers",
+    eyebrow: "Statistics",
+    blurb: "Play a round of Wordle, then see how ten solvers did on your word.",
+    art: "terminal",
+    live: true,
+  },
 ];
 
 export const PLAYGROUND_PATH = "/playground";

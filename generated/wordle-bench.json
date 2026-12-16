@@ -1,0 +1,329 @@
+{
+  "answerCount": 871,
+  "bankCount": 12947,
+  "gamesBytes": 398424,
+  "answers": [
+    {
+      "id": "max-position",
+      "games": 871,
+      "average": 4.644087256027555,
+      "solvedInSix": 0.9196326061997704,
+      "worst": 12,
+      "distribution": [
+        0,
+        10,
+        120,
+        333,
+        224,
+        114,
+        70
+      ]
+    },
+    {
+      "id": "max-set",
+      "games": 871,
+      "average": 5.564867967853043,
+      "solvedInSix": 0.7784156142365097,
+      "worst": 12,
+      "distribution": [
+        0,
+        5,
+        37,
+        157,
+        255,
+        224,
+        193
+      ]
+    },
+    {
+      "id": "alt-position",
+      "games": 871,
+      "average": 4.796785304247991,
+      "solvedInSix": 0.9138920780711826,
+      "worst": 12,
+      "distribution": [
+        0,
+        11,
+        99,
+        283,
+        265,
+        138,
+        75
+      ]
+    },
+    {
+      "id": "alt-set",
+      "games": 871,
+      "average": 5.202066590126291,
+      "solvedInSix": 0.8312284730195177,
+      "worst": 14,
+      "distribution": [
+        0,
+        8,
+        63,
+        212,
+        277,
+        164,
+        147
+      ]
+    },
+    {
+      "id": "min-position",
+      "games": 871,
+      "average": 5.516647531572905,
+      "solvedInSix": 0.7876004592422503,
+      "worst": 11,
+      "distribution": [
+        0,
+        1,
+        39,
+        158,
+        253,
+        235,
+        185
+      ]
+    },
+    {
+      "id": "min-set",
+      "games": 871,
+      "average": 6.114810562571757,
+      "solvedInSix": 0.616532721010333,
+      "worst": 12,
+      "distribution": [
+        1,
+        2,
+        27,
+        94,
+        178,
+        235,
+        334
+      ]
+    },
+    {
+      "id": "entropy",
+      "games": 871,
+      "average": 3.935706084959816,
+      "solvedInSix": 1,
+      "worst": 6,
+      "distribution": [
+        0,
+        5,
+        205,
+        511,
+        141,
+        9,
+        0
+      ]
+    },
+    {
+      "id": "entropy-possible",
+      "games": 871,
+      "average": 4.21239954075775,
+      "solvedInSix": 0.9575200918484501,
+      "worst": 11,
+      "distribution": [
+        0,
+        20,
+        209,
+        368,
+        180,
+        57,
+        37
+      ]
+    },
+    {
+      "id": "minimax",
+      "games": 871,
+      "average": 4.130884041331803,
+      "solvedInSix": 1,
+      "worst": 6,
+      "distribution": [
+        0,
+        1,
+        126,
+        513,
+        220,
+        11,
+        0
+      ]
+    },
+    {
+      "id": "random",
+      "games": 871,
+      "average": 4.932261768082664,
+      "solvedInSix": 0.9012629161882894,
+      "worst": 10,
+      "distribution": [
+        0,
+        9,
+        82,
+        237,
+        301,
+        156,
+        86
+      ]
+    }
+  ],
+  "bank": [
+    {
+      "id": "max-position",
+      "games": 12947,
+      "average": 4.990422491696918,
+      "solvedInSix": 0.859504132231405,
+      "worst": 17,
+      "distribution": [
+        1,
+        148,
+        1536,
+        3985,
+        3526,
+        1932,
+        1819
+      ]
+    },
+    {
+      "id": "max-set",
+      "games": 12947,
+      "average": 5.865142504054994,
+      "solvedInSix": 0.7122113230864293,
+      "worst": 19,
+      "distribution": [
+        1,
+        71,
+        610,
+        2142,
+        3465,
+        2932,
+        3726
+      ]
+    },
+    {
+      "id": "alt-position",
+      "games": 12947,
+      "average": 5.046806209932803,
+      "solvedInSix": 0.8544064261991194,
+      "worst": 14,
+      "distribution": [
+        0,
+        156,
+        1452,
+        3655,
+        3689,
+        2110,
+        1885
+      ]
+    },
+    {
+      "id": "alt-set",
+      "games": 12947,
+      "average": 5.489225303159033,
+      "solvedInSix": 0.7763188383409284,
+      "worst": 18,
+      "distribution": [
+        1,
+        118,
+        932,
+        2800,
+        3625,
+        2575,
+        2896
+      ]
+    },
+    {
+      "id": "min-position",
+      "games": 12947,
+      "average": 5.5944234185525605,
+      "solvedInSix": 0.7537653510465745,
+      "worst": 14,
+      "distribution": [
+        1,
+        81,
+        711,
+        2255,
+        3598,
+        3113,
+        3188
+      ]
+    },
+    {
+      "id": "min-set",
+      "games": 12947,
+      "average": 6.304008650652661,
+      "solvedInSix": 0.554877577817255,
+      "worst": 14,
+      "distribution": [
+        1,
+        62,
+        403,
+        1260,
+        2462,
+        2996,
+        5763
+      ]
+    },
+    {
+      "id": "entropy",
+      "games": 12947,
+      "average": 4.079786823202286,
+      "solvedInSix": 0.9982235266857187,
+      "worst": 7,
+      "distribution": [
+        1,
+        58,
+        2448,
+        7254,
+        2795,
+        368,
+        23
+      ]
+    },
+    {
+      "id": "entropy-possible",
+      "games": 12947,
+      "average": 4.575191163976211,
+      "solvedInSix": 0.9081640534486753,
+      "worst": 17,
+      "distribution": [
+        1,
+        211,
+        2423,
+        4970,
+        2897,
+        1256,
+        1189
+      ]
+    },
+    {
+      "id": "minimax",
+      "games": 12947,
+      "average": 4.221364022553487,
+      "solvedInSix": 0.9979918127751602,
+      "worst": 8,
+      "distribution": [
+        1,
+        58,
+        1800,
+        6883,
+        3652,
+        527,
+        26
+      ]
+    },
+    {
+      "id": "random",
+      "games": 12947,
+      "average": 5.125434463582297,
+      "solvedInSix": 0.8434386344326871,
+      "worst": 15,
+      "distribution": [
+        0,
+        145,
+        1274,
+        3404,
+        3794,
+        2303,
+        2027
+      ]
+    }
+  ]
+}
