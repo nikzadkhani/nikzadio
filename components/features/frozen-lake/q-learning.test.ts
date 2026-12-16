@@ -4,12 +4,14 @@ import {
   CLASSIC_8,
   adaptAgent,
   buildEnv,
+  chanceByState,
   createAgent,
   emptyLake,
   goalReachable,
   greedyPolicy,
   greedyRoute,
   lakeFromRows,
+  movesPerWin,
   mulberry32,
   randomLake,
   runEpisode,
@@ -166,4 +168,55 @@ describe("Explaining the learned route", () => {
     const next = adaptAgent(agent, env, env2);
     expect(Array.from(next.tries.slice(20, 24))).toEqual([0, 0, 0, 0]);
   });
+});
+
+describe("Explaining slippery ice", () => {
+  /** A policy that always takes the move with the best odds. */
+  function bestOdds(env: ReturnType<typeof buildEnv>) {
+    const v = chanceByState(env);
+    const policy = new Int32Array(env.states);
+    for (let s = 0; s < env.states; s++) {
+      let best = -1;
+      for (let a = 0; a < 4; a++) {
+        const ns = env.next[s][a];
+        const p = ns.reduce((sum, x) => sum + v[x], 0) / ns.length;
+        if (p > best + 1e-12) {
+          best = p;
+          policy[s] = a;
+        }
+      }
+    }
+    return policy;
+  }
+
+  it("gives each square's odds, matching the odds from the start", () => {
+    const env = buildEnv(lakeFromRows(CLASSIC_4, true));
+    const policy = bestOdds(env);
+    const odds = chanceByState(env, policy);
+    expect(odds[env.start]).toBeCloseTo(successChance(env, policy), 12);
+    expect(odds[env.goal]).toBe(1);
+    expect(odds[5]).toBe(0); // a hole
+  });
+
+  it("counts moves per win: the fewest on solid ice, more when slipping", () => {
+    const solid = buildEnv(lakeFromRows(CLASSIC_4));
+    expect(movesPerWin(solid, bestOddsShortest(solid))).toBe(6);
+    const slippery = buildEnv(lakeFromRows(CLASSIC_4, true));
+    const moves = movesPerWin(slippery, bestOdds(slippery))!;
+    expect(moves).toBeGreaterThan(6);
+    // Every arrow left, into the wall: it never wins.
+    expect(movesPerWin(solid, new Int32Array(solid.states))).toBeNull();
+  });
+
+  /** On solid ice, a policy that follows a shortest route. */
+  function bestOddsShortest(env: ReturnType<typeof buildEnv>) {
+    const agent = createAgent(env, "fixed");
+    const rand = mulberry32(7);
+    for (let ep = 0; ep < 2000; ep++) {
+      runEpisode(env, agent, rand);
+      const route = greedyRoute(env, greedyPolicy(agent.q, env.states));
+      if (route.end === "goal" && route.cells.length - 1 === 6) break;
+    }
+    return greedyPolicy(agent.q, env.states);
+  }
 });

@@ -3,6 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import {
+  Dock,
+  DockButton,
+  DockDivider,
+  InfoCard,
+  Stage,
+  StatChip,
+} from "@/features/playground";
+import {
   ACTIONS,
   CLASSIC_4,
   CLASSIC_8,
@@ -10,12 +18,14 @@ import {
   MAX_SLIPPERY_SIZE,
   adaptAgent,
   buildEnv,
+  chanceByState,
   createAgent,
   emptyLake,
   goalReachable,
   greedyPolicy,
   greedyRoute,
   lakeFromRows,
+  movesPerWin,
   randomLake,
   runEpisode,
   shortestPath,
@@ -286,32 +296,42 @@ export function FrozenLakePlayground() {
       : env.start;
   const fewest = sim.fewest;
   const started = agent.episodes > 0 || agent.t > 0;
-  const route = started ? greedyRoute(env, policy) : null;
+  // On slippery ice the arrows are not a route: a move often slips.
+  const route = started && !lake.slippery ? greedyRoute(env, policy) : null;
   const routeMoves =
     route && route.end === "goal" ? route.cells.length - 1 : null;
 
-  // Once it has found the flag, shade each square by what the agent thinks
-  // it is worth, so the slope down to the flag shows. Before that, a faint
-  // tint marks where it has explored.
+  // Shade each square the agent has explored. Before its first win a faint
+  // tint marks where it has been. After that, on solid ice, squares are
+  // ranked by what the agent thinks they are worth, so the slope down to the
+  // flag shows; on slippery ice the shade is the exact chance of reaching the
+  // flag from that square by following the arrows.
+  const odds = useMemo(
+    () =>
+      lake.slippery && agent.firstWin !== null
+        ? chanceByState(env, policy)
+        : null,
+    [lake.slippery, agent.firstWin, env, policy]
+  );
+  const explored: number[] = [];
+  for (let s = 0; s < env.states; s++) {
+    if (!env.terminal[s] && agent.visits[s]) explored.push(s);
+  }
   const shade = new Float64Array(env.states);
-  if (agent.firstWin !== null) {
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (let s = 0; s < env.states; s++) {
-      if (env.terminal[s] || !agent.visits[s]) continue;
-      const v = stateValue(agent.q, s);
-      lo = Math.min(lo, v);
-      hi = Math.max(hi, v);
-    }
-    for (let s = 0; s < env.states; s++) {
-      if (env.terminal[s] || !agent.visits[s]) continue;
-      const t = hi > lo ? (stateValue(agent.q, s) - lo) / (hi - lo) : 1;
-      shade[s] = 0.08 + 0.62 * t;
-    }
+  if (agent.firstWin === null) {
+    for (const s of explored) shade[s] = 0.12;
+  } else if (odds) {
+    for (const s of explored) shade[s] = 0.06 + 0.64 * odds[s];
   } else {
-    for (let s = 0; s < env.states; s++) {
-      if (agent.visits[s]) shade[s] = 0.12;
-    }
+    const value = (s: number) => stateValue(agent.q, s);
+    const ranked = [...explored].sort((a, b) => value(a) - value(b));
+    let rank = 0;
+    ranked.forEach((s, i) => {
+      // Squares worth the same get the same shade.
+      if (i > 0 && value(s) > value(ranked[i - 1]) + 1e-12) rank = i;
+      shade[s] =
+        0.08 + 0.62 * (ranked.length > 1 ? rank / (ranked.length - 1) : 1);
+    });
   }
   const winRate = agent.recent.length
     ? agent.recent.reduce((a, b) => a + b, 0) / agent.recent.length
@@ -319,10 +339,13 @@ export function FrozenLakePlayground() {
   const hp = HYPERPARAMS[variant];
   const canSlip = size <= MAX_SLIPPERY_SIZE;
   const shrink = Math.round((1 - hp.gamma) * 100);
+  const tripMoves =
+    lake.slippery && odds && chance > 0 ? movesPerWin(env, policy) : null;
+  const done = stopReason === "mastered";
 
   let status: string;
   if (!reachable) status = "No way from start to goal. Erase a hole.";
-  else if (stopReason === "mastered") {
+  else if (done) {
     const learned = `Learned it in ${sim.masteredAt?.toLocaleString()} episodes.`;
     if (lake.slippery)
       status = `${learned} Following the arrows wins ${pct(chance)} of the time, and the best possible is ${pct(best)}.`;
@@ -341,15 +364,60 @@ export function FrozenLakePlayground() {
   else status = "Paused.";
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-        {/* Lake */}
-        <div className="w-full sm:max-w-[440px]">
-          <div className="relative">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+      <div>
+        <Stage label="Frozen Lake" className="pb-12 sm:pb-14">
+          <div className="mb-4 flex flex-wrap justify-center gap-2">
+            <StatChip
+              label="Episodes"
+              value={agent.episodes.toLocaleString()}
+            />
+            <StatChip
+              label="Wins, last 100"
+              value={agent.recent.length ? pct(winRate) : "–"}
+            />
+            {lake.slippery ? (
+              <>
+                <StatChip
+                  label="Odds now"
+                  value={reachable ? pct(chance) : "–"}
+                  tone={done ? "good" : "neutral"}
+                />
+                <StatChip
+                  label="Best possible"
+                  value={reachable ? pct(best) : "–"}
+                />
+              </>
+            ) : (
+              <>
+                <StatChip
+                  label="Its route"
+                  value={
+                    !started
+                      ? "–"
+                      : routeMoves !== null
+                        ? `${routeMoves} moves`
+                        : "None yet"
+                  }
+                  tone={
+                    routeMoves !== null && routeMoves === fewest
+                      ? "good"
+                      : "neutral"
+                  }
+                />
+                <StatChip
+                  label="Fewest possible"
+                  value={fewest === null ? "–" : String(fewest)}
+                />
+              </>
+            )}
+          </div>
+
+          <div className="relative mx-auto w-full max-w-[30rem]">
             <div
               role="grid"
               aria-label={`Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`}
-              className="grid touch-none gap-[2px] rounded-xl border border-stone-200 bg-stone-200 p-[2px] select-none dark:border-stone-800 dark:bg-stone-800"
+              className="grid touch-none gap-[2px] rounded-xl border border-stone-300 bg-stone-300 p-[2px] select-none dark:border-stone-700 dark:bg-stone-800"
               style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
@@ -391,7 +459,7 @@ export function FrozenLakePlayground() {
                     }}
                     onBlur={() => setInspectIdx(null)}
                     className={cn(
-                      "relative flex aspect-square items-center justify-center overflow-hidden rounded-[3px] text-[10px] font-bold focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-orange-500",
+                      "relative flex aspect-square items-center justify-center overflow-hidden rounded-[3px] text-[10px] font-bold focus-visible:z-10",
                       cell === "H"
                         ? "cursor-pointer bg-stone-900 dark:bg-black"
                         : cell === "G"
@@ -444,107 +512,47 @@ export function FrozenLakePlayground() {
             )}
           </div>
           <p
-            className="mt-2 min-h-[1.25rem] text-sm text-stone-600 dark:text-stone-400"
+            className="mx-auto mt-4 min-h-[2.5rem] max-w-[30rem] text-center text-sm text-stone-600 dark:text-stone-300"
             aria-live="polite"
           >
             {status}
           </p>
-          <HowToRead
-            className="mt-2 hidden sm:block"
-            shrink={shrink}
+        </Stage>
+
+        <Dock label="Training">
+          <DockButton
+            variant="primary"
+            onClick={toggleRunning}
+            disabled={!reachable}
+          >
+            {running ? "Pause" : started && !stopReason ? "Resume" : "Train"}
+          </DockButton>
+          <DockButton onClick={forget}>Forget</DockButton>
+          <DockDivider />
+          {(Object.keys(SPEEDS) as Speed[]).map((k) => (
+            <DockButton
+              key={k}
+              pressed={speed === k}
+              onClick={() => setSpeed(k)}
+            >
+              {SPEEDS[k].label}
+            </DockButton>
+          ))}
+          <DockDivider />
+          <DockButton onClick={newLake}>Random lake</DockButton>
+          <DockButton onClick={clearHoles}>Clear holes</DockButton>
+        </Dock>
+      </div>
+
+      <aside className="space-y-4">
+        <InfoCard title={lake.slippery ? "Why these arrows" : "Why this route"}>
+          <WhyItWorks
             slippery={lake.slippery}
-          />
-        </div>
-
-        {/* Controls */}
-        <div className="flex w-full flex-col gap-4 sm:w-56">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={toggleRunning}
-              disabled={!reachable}
-              className="flex-1 rounded-full bg-stone-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-stone-700 disabled:opacity-40 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
-            >
-              {running ? "Pause" : started && !stopReason ? "Resume" : "Train"}
-            </button>
-            <button
-              type="button"
-              onClick={forget}
-              className="rounded-full border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-900"
-            >
-              Forget
-            </button>
-          </div>
-
-          <Segmented
-            label="Speed"
-            value={speed}
-            onChange={(v) => setSpeed(v as Speed)}
-            options={Object.entries(SPEEDS).map(([k, v]) => ({
-              value: k,
-              label: v.label,
-            }))}
-          />
-
-          <Segmented
-            label="Size"
-            value={String(size)}
-            onChange={(v) => changeSize(Number(v))}
-            options={SIZES.map((n) => ({ value: String(n), label: `${n}` }))}
-          />
-
-          <Segmented
-            label="Ice"
-            value={lake.slippery ? "slippery" : "solid"}
-            onChange={(v) => {
-              if ((v === "slippery") !== lake.slippery) toggleSlippery();
-            }}
-            options={[
-              { value: "solid", label: "Solid" },
-              { value: "slippery", label: "Slippery", disabled: !canSlip },
-            ]}
-            hint={
-              canSlip
-                ? lake.slippery
-                  ? "Each move goes the intended way a third of the time."
-                  : undefined
-                : `Slippery ice is for ${MAX_SLIPPERY_SIZE}x${MAX_SLIPPERY_SIZE} and smaller.`
-            }
-          />
-
-          <Segmented
-            label="Agent"
-            value={variant}
-            onChange={(v) => changeVariant(v as Variant)}
-            options={[
-              { value: "fixed", label: "Fixed" },
-              { value: "original", label: "2021 as written" },
-            ]}
-          />
-
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={newLake}
-              className="flex-1 rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-900"
-            >
-              Random lake
-            </button>
-            <button
-              type="button"
-              onClick={clearHoles}
-              className="flex-1 rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-900"
-            >
-              Clear holes
-            </button>
-          </div>
-
-          <HowToRead
-            className="sm:hidden"
+            variant={variant}
             shrink={shrink}
-            slippery={lake.slippery}
+            fewest={fewest}
+            tripMoves={tripMoves}
           />
-
           <MoveValues
             idx={inspectIdx}
             size={size}
@@ -552,48 +560,49 @@ export function FrozenLakePlayground() {
             agent={agent}
             best={policy}
           />
-        </div>
-      </div>
+        </InfoCard>
 
-      {/* Stats */}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Episodes" value={agent.episodes.toLocaleString()} />
-        <Stat
-          label="Wins, last 100"
-          value={agent.recent.length ? pct(winRate) : "–"}
-        />
-        <Stat
-          label="Its route"
-          value={
-            !started
-              ? "–"
-              : routeMoves !== null
-                ? `${routeMoves} moves`
-                : "None yet"
-          }
-          note={
-            !reachable || fewest === null
-              ? undefined
-              : lake.slippery
-                ? `if it never slipped; fewest is ${fewest}`
-                : `fewest possible ${fewest}`
-          }
-        />
-        <Stat
-          label="Odds now"
-          value={reachable ? pct(chance) : "–"}
-          note={
-            reachable && lake.slippery
-              ? `best possible ${pct(best)}`
-              : undefined
-          }
-        />
-      </dl>
-
-      <p className="font-mono text-xs text-stone-500 dark:text-stone-500">
-        α {hp.alpha} · γ {hp.gamma} · ε {hp.epsilon} · Q starts at {hp.initialQ}{" "}
-        · ties {hp.randomTieBreak ? "random" : "go to the first action"}
-      </p>
+        <InfoCard title="The lake">
+          <div className="space-y-4">
+            <Segmented
+              label="Size"
+              value={String(size)}
+              onChange={(v) => changeSize(Number(v))}
+              options={SIZES.map((n) => ({ value: String(n), label: `${n}` }))}
+            />
+            <Segmented
+              label="Ice"
+              value={lake.slippery ? "slippery" : "solid"}
+              onChange={(v) => {
+                if ((v === "slippery") !== lake.slippery) toggleSlippery();
+              }}
+              options={[
+                { value: "solid", label: "Solid" },
+                { value: "slippery", label: "Slippery", disabled: !canSlip },
+              ]}
+              hint={
+                canSlip
+                  ? undefined
+                  : `Slippery ice is for ${MAX_SLIPPERY_SIZE}x${MAX_SLIPPERY_SIZE} and smaller.`
+              }
+            />
+            <Segmented
+              label="Agent"
+              value={variant}
+              onChange={(v) => changeVariant(v as Variant)}
+              options={[
+                { value: "fixed", label: "Fixed" },
+                { value: "original", label: "2021 as written" },
+              ]}
+            />
+            <p className="font-mono text-[11px] leading-5 text-stone-500 dark:text-stone-400">
+              α {hp.alpha} · γ {hp.gamma} · ε {hp.epsilon}
+              <br />Q starts at {hp.initialQ} · ties{" "}
+              {hp.randomTieBreak ? "random" : "go to the first move"}
+            </p>
+          </div>
+        </InfoCard>
+      </aside>
     </div>
   );
 }
@@ -639,26 +648,6 @@ function Segmented({
       {hint && (
         <p className="mt-1 text-[11px] leading-snug text-stone-500">{hint}</p>
       )}
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-}) {
-  return (
-    <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 dark:border-stone-800 dark:bg-stone-950">
-      <dt className="text-[11px] text-stone-500">{label}</dt>
-      <dd className="font-mono text-lg font-semibold text-stone-900 tabular-nums dark:text-stone-100">
-        {value}
-      </dd>
-      {note && <dd className="text-[11px] text-stone-500">{note}</dd>}
     </div>
   );
 }
@@ -739,36 +728,77 @@ function RouteLine({
 
 const ARROW_GLYPHS = ["←", "↓", "→", "↑"];
 
-/**
- * What the agent has learned about one square: the value of each move. With
- * no square picked, a short note on how to read the lake.
- */
-/** One short note on how the shading, arrows and line fit together. */
-function HowToRead({
-  className,
-  shrink,
+/** Why the arrows and the line are the best the agent can do. */
+function WhyItWorks({
   slippery,
+  variant,
+  shrink,
+  fewest,
+  tripMoves,
 }: {
-  className: string;
-  shrink: number;
   slippery: boolean;
+  variant: Variant;
+  shrink: number;
+  fewest: number | null;
+  tripMoves: number | null;
 }) {
+  if (variant === "original")
+    return (
+      <div className="space-y-2">
+        <p>
+          The 2021 agent starts every estimate at 0 and breaks ties by taking
+          the first move, which is left. On solid ice no move looks better than
+          another until it reaches the flag, so it pushes left into the wall and
+          never gets there.
+        </p>
+        <p>Switch back to the fixed agent to watch it learn.</p>
+      </div>
+    );
+  if (slippery)
+    return (
+      <div className="space-y-2">
+        <p>
+          On slippery ice a move goes the intended way only a third of the time,
+          and slides to one side or the other the rest. Each square&apos;s shade
+          is its chance of reaching the flag from there by following the arrows,
+          so a deeper blue means better odds.
+        </p>
+        <p>
+          The arrows pick the move with the best odds, not the shortest way.
+          Some point into a wall: pushing into a wall can only leave it where it
+          is or slide it along the wall, so it never slips the other way into a
+          hole.
+        </p>
+        {tripMoves !== null && fewest !== null && (
+          <p>
+            When it wins it takes about {Math.round(tripMoves)} moves, where
+            solid ice would take {fewest}. It gives up speed for safety.
+          </p>
+        )}
+      </div>
+    );
   return (
-    <p
-      className={cn(
-        "text-[13px] leading-snug text-stone-500 dark:text-stone-400",
-        className
+    <div className="space-y-2">
+      <p>
+        Reaching the flag is worth 1, and each extra move cuts that by {shrink}
+        %. So squares nearer the flag are worth more, and show a deeper blue.
+      </p>
+      <p>
+        Each arrow points to the move worth the most, so following the arrows
+        from S runs downhill to the flag. The line traces that route and turns
+        green once it gets there.
+      </p>
+      {fewest !== null && (
+        <p>
+          The fewest possible, {fewest} moves, comes from a separate search of
+          every path, so you can check its route against it.
+        </p>
       )}
-    >
-      Reaching the flag is worth 1, and each extra move cuts that by {shrink}%,
-      so squares nearer the flag are worth more and show a deeper blue. Every
-      arrow points to the move worth the most, so following them from S traces
-      the {slippery ? "safest" : "shortest safe"} route, drawn as a line that
-      turns green once it reaches the flag.
-    </p>
+    </div>
   );
 }
 
+/** What the agent has learned about one square: the value of each move. */
 function MoveValues({
   idx,
   size,
@@ -786,6 +816,16 @@ function MoveValues({
   const show =
     idx !== null && (cell === "F" || cell === "S") && agent.visits[idx] > 0;
   // Laid out like a compass: up on top, down below, left and right beside.
+  // Two moves that round to the same value look like a tie, so say so.
+  let tied = false;
+  if (show) {
+    const shown = [0, 1, 2, 3]
+      .filter((a) => agent.tries[idx * 4 + a] > 0)
+      .map((a) => agent.q[idx * 4 + a].toFixed(3))
+      .sort()
+      .reverse();
+    tied = shown.length > 1 && shown[0] === shown[1];
+  }
   const spots: Record<number, string> = {
     3: "col-start-2 row-start-1",
     0: "col-start-1 row-start-2",
@@ -793,7 +833,7 @@ function MoveValues({
     1: "col-start-2 row-start-3",
   };
   return (
-    <div className="min-h-[7.5rem] rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] leading-snug text-stone-600 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-400">
+    <div className="mt-4 min-h-[7.5rem] rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] leading-snug text-stone-600 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-400 pointer-coarse:hidden">
       {show ? (
         <>
           <div className="text-[11px] text-stone-500">
@@ -823,6 +863,7 @@ function MoveValues({
           </div>
           <div className="mt-1 text-[11px] text-stone-500">
             The arrow takes the highest.
+            {tied && " Moves that show the same value are equally good."}
             {agent.variant === "fixed" &&
               " Untried moves start at 1, so it tries each one."}
           </div>

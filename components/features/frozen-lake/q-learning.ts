@@ -203,11 +203,12 @@ export function greedyPolicy(q: Float64Array, states: number): Int32Array {
 }
 
 /**
- * Exact chance of reaching the goal within the time limit, by finite-horizon
- * value iteration. With no policy it is the best any agent could do.
+ * Exact chance of reaching the goal within the time limit from every square,
+ * by finite-horizon value iteration. With no policy it is the best any agent
+ * could do.
  */
-export function successChance(env: Env, policy?: Int32Array): number {
-  const { states, next, terminal, goal, start, limit } = env;
+export function chanceByState(env: Env, policy?: Int32Array): Float64Array {
+  const { states, next, terminal, goal, limit } = env;
   let v = new Float64Array(states);
   v[goal] = 1;
   for (let t = 0; t < limit; t++) {
@@ -226,7 +227,37 @@ export function successChance(env: Env, policy?: Int32Array): number {
     }
     v = w;
   }
-  return v[start];
+  return v;
+}
+
+/** Exact chance of reaching the goal from the start within the time limit. */
+export function successChance(env: Env, policy?: Int32Array): number {
+  return chanceByState(env, policy)[env.start];
+}
+
+/**
+ * Average number of moves the policy takes on the episodes where it reaches
+ * the goal within the time limit, or null if it never does.
+ */
+export function movesPerWin(env: Env, policy: Int32Array): number | null {
+  const { states, next, terminal, goal, start, limit } = env;
+  let p = new Float64Array(states);
+  p[start] = 1;
+  let wins = 0;
+  let moves = 0;
+  for (let t = 1; t <= limit; t++) {
+    const q = new Float64Array(states);
+    for (let s = 0; s < states; s++) {
+      if (!p[s] || terminal[s]) continue;
+      const ns = next[s][policy[s]];
+      for (const x of ns) q[x] += p[s] / ns.length;
+    }
+    wins += q[goal];
+    moves += t * q[goal];
+    for (let s = 0; s < states; s++) if (terminal[s]) q[s] = 0;
+    p = q;
+  }
+  return wins > 1e-9 ? moves / wins : null;
 }
 
 export interface Agent {

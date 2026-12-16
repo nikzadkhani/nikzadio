@@ -29,7 +29,7 @@ export const experiments: Experiment[] = [
     blurb:
       "Draw holes on the ice and watch a Q-learning agent work out the safest way across.",
     art: "lake",
-    live: false,
+    live: true,
   },
 
   {

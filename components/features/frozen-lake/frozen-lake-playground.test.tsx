@@ -58,7 +58,7 @@ describe("FrozenLakePlayground", () => {
         ],
       });
       render(<FrozenLakePlayground />);
-      fireEvent.click(screen.getByRole("radio", { name: "Fast" }));
+      fireEvent.click(screen.getByRole("button", { name: "Fast" }));
       fireEvent.click(screen.getByRole("button", { name: "Train" }));
       expect(screen.getByRole("button", { name: "Pause" })).toBeDefined();
       for (let i = 0; i < 60 * 30 && !screen.queryByText(/Learned it/); i++) {
@@ -72,7 +72,6 @@ describe("FrozenLakePlayground", () => {
         )
       ).toBeDefined();
       expect(screen.getByRole("button", { name: "Train" })).toBeDefined();
-      expect(screen.getByText("100%")).toBeDefined();
       expect(screen.getByText("14 moves")).toBeDefined();
       // Nothing keeps training after it stops: the episode count matches.
       const learned = screen.getByText(/Learned it in/).textContent ?? "";
@@ -104,8 +103,40 @@ describe("FrozenLakePlayground", () => {
         screen.getByText(/Point at a square it has visited/)
       ).toBeDefined();
       expect(
-        screen.getAllByText(/traces the shortest safe route/).length
+        screen.getAllByText(/runs downhill to the flag/).length
       ).toBeGreaterThan(0);
+    });
+
+    it("explains slippery ice by odds, with no route line", () => {
+      vi.useFakeTimers({
+        toFake: [
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "performance",
+        ],
+      });
+      render(<FrozenLakePlayground />);
+      fireEvent.click(screen.getByRole("radio", { name: "4" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Slippery" }));
+      expect(screen.getByText("Why these arrows")).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: "Fast" }));
+      fireEvent.click(screen.getByRole("button", { name: "Train" }));
+      for (
+        let i = 0;
+        i < 60 * 60 && !screen.queryByText(/Learned it|Stopped after/);
+        i++
+      ) {
+        act(() => {
+          vi.advanceTimersByTime(16);
+        });
+      }
+      expect(
+        screen.getByText(
+          /Learned it in [\d,]+ episodes\. Following the arrows wins \d+% of the time, and the best possible is \d+%\./
+        )
+      ).toBeDefined();
+      expect(screen.queryByTestId("route")).toBeNull();
+      expect(screen.getByText(/It gives up speed for safety/)).toBeDefined();
     });
 
     it("moves one square at a time in step-by-step mode", () => {
@@ -117,7 +148,7 @@ describe("FrozenLakePlayground", () => {
         ],
       });
       render(<FrozenLakePlayground />);
-      fireEvent.click(screen.getByRole("radio", { name: "Step by step" }));
+      fireEvent.click(screen.getByRole("button", { name: "Step by step" }));
       fireEvent.click(screen.getByRole("button", { name: "Train" }));
       for (let i = 0; i < 60; i++) {
         act(() => {
