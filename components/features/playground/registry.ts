@@ -25,7 +25,7 @@ export const experiments: Experiment[] = [
   {
     slug: "frozen-lake",
     title: "Frozen Lake",
-    eyebrow: "Reinforcement learning · 2021",
+    eyebrow: "Reinforcement learning",
     blurb:
       "Steer a penguin across a frozen lake to its igloo, then watch it learn the way itself.",
     art: "lake",
@@ -35,7 +35,7 @@ export const experiments: Experiment[] = [
   {
     slug: "style-booth",
     title: "Style booth",
-    eyebrow: "Neural style transfer · on device",
+    eyebrow: "Neural style transfer",
     blurb:
       "Repaint your photo in the style of a famous painting, or of any picture you like.",
     art: "paint",
