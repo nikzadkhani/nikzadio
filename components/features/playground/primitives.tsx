@@ -190,8 +190,8 @@ export function Segmented<T extends string>({
 }: {
   label: string;
   value: T;
-  options: { value: T; label: string; disabled?: boolean }[];
-  onChange: (value: T) => void;
+  options: { value: NoInfer<T>; label: string; disabled?: boolean }[];
+  onChange: (value: NoInfer<T>) => void;
   hint?: string;
   /** Keep the label for screen readers only. */
   hideLabel?: boolean;
