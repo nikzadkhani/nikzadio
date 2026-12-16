@@ -129,9 +129,6 @@ export function renderTerminal(): string {
   }
 
   out.push(`  ${DIM}Full site: https://nikzad.io in a browser${RESET}`);
-  out.push(
-    `  ${DIM}Play Wordle against my solver:${RESET} ${BOLD}curl -L nikzad.io/wordle${RESET}`
-  );
   out.push("");
   return out.join("\n");
 }

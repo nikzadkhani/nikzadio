@@ -54,10 +54,10 @@ export const experiments: Experiment[] = [
 
   {
     slug: "terminal",
-    title: "Terminal & Wordle",
+    title: "Terminal",
     eyebrow: "curl nikzad.io · 2026",
     blurb:
-      "The site as plain text in your terminal, plus a Wordle you play with curl against a solver.",
+      "Run curl nikzad.io and the whole site comes back as coloured text, made for a terminal.",
     art: "terminal",
     live: true,
   },

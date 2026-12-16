@@ -3,9 +3,9 @@ import { ExperienceShell, HowItWorks } from "@/features/playground";
 import { WebTerminal } from "@/features/terminal";
 
 export const metadata: Metadata = {
-  title: "Terminal & Wordle",
+  title: "Terminal",
   description:
-    "nikzad.io as plain text for curl, plus a daily Wordle duel against a solver that you play from your terminal.",
+    "nikzad.io as coloured plain text for curl, built from the same résumé data as the site.",
   alternates: { canonical: "/playground/terminal" },
 };
 
@@ -15,17 +15,16 @@ export default function TerminalPage() {
       slug="terminal"
       lede={
         <p>
-          Point curl at nikzad.io and you get the site as text. Add{" "}
-          <code className="font-mono text-base">/wordle</code> and you get a
-          daily Wordle duel against the solver I wrote in 2022. Try it here,
-          then in your own terminal.
+          Point curl at nikzad.io and the site answers in text: my experience,
+          skills and papers, coloured for a terminal. Try it here, then in your
+          own.
         </p>
       }
       meta={
         <>
           <p>Needs only curl</p>
-          <p>The game lives in the URL</p>
-          <p>New word at 00:00 UTC</p>
+          <p>Built from the same data as the site</p>
+          <p>No contact details in the text</p>
         </>
       }
       notes={
@@ -37,20 +36,9 @@ export default function TerminalPage() {
             still get the normal page.
           </p>
           <p>
-            Wordle keeps no state on the server. Every guess so far is in the
-            address, so <code>/wordle/crane,stair</code> scores both words
-            against today&apos;s answer. When the game ends, the solver plays
-            the same word: it picks the guess whose letters are most likely in
-            each position among the words still possible.
-          </p>
-          <p>
-            <a
-              href="https://github.com/nikzadkhani/WordleAnalysis"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              The 2022 solver on GitHub
-            </a>
+            The text is made once when the site is built and cached like any
+            static file, so it costs nothing to serve and never drifts from the
+            web page.
           </p>
         </HowItWorks>
       }

@@ -1,6 +1,6 @@
-// Turns the ANSI-coloured text that /terminal and /wordle send to curl into
-// styled pieces the web terminal can draw. Only the SGR codes those routes
-// use are understood; anything else is ignored rather than printed.
+// Turns the ANSI-coloured text that /terminal sends to curl into styled
+// pieces the web terminal can draw. Only the SGR codes that route uses are
+// understood; anything else is ignored rather than printed.
 
 export type Segment = {
   text: string;

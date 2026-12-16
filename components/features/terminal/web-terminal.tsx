@@ -8,27 +8,16 @@ import {
   InfoCard,
   Stage,
 } from "@/features/playground";
-import { BG, parseAnsi, type Segment } from "./ansi";
-import { parseCommand, routeFor, wordleGuesses } from "./commands";
+import { parseAnsi, type Segment } from "./ansi";
+import { parseCommand, routeFor } from "./commands";
 
 type Entry = { id: number; command?: string; output: Segment[] };
 
 const MAX_ENTRIES = 40;
-const MAX_GUESSES = 6;
-
-// Wordle tiles are coloured backgrounds, which a screen reader can't see.
-// These words are read out after each tile instead.
-const TILE_MEANING: Record<string, string> = {
-  [BG[42]]: "right spot",
-  [BG[43]]: "in the word",
-  [BG[100]]: "not in the word",
-};
 
 const HELP = [
   "",
   "  curl nikzad.io                 the site as text",
-  "  curl nikzad.io/wordle          today's Wordle duel",
-  "  crane                          a bare word is your next guess",
   "  clear                          wipe the screen",
   "",
 ].join("\n");
@@ -37,7 +26,6 @@ export function WebTerminal() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [guesses, setGuesses] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
   const history = useRef<string[]>([]);
   const historyAt = useRef(-1);
@@ -80,17 +68,6 @@ export function WebTerminal() {
         }
         const body = await res.text();
         print(parseAnsi(body), command);
-
-        const played = wordleGuesses(path);
-        if (played !== null) {
-          const finished =
-            res.ok &&
-            (played.length >= MAX_GUESSES ||
-              /Solved in|Out of guesses/.test(body));
-          if (finished || played.length === 0) setGuesses([]);
-          else if (res.ok) setGuesses(played);
-          // A 400 (not a word) keeps the guesses from before it.
-        }
       } catch {
         print(
           [
@@ -130,14 +107,9 @@ export function WebTerminal() {
         case "fetch":
           await fetchPath(cmd.path, line);
           return;
-        case "guess": {
-          const next = [...guesses, cmd.word];
-          await fetchPath(`/wordle/${next.join(",")}`, line);
-          return;
-        }
       }
     },
-    [fetchPath, guesses, print]
+    [fetchPath, print]
   );
 
   // Show the site as text straight away, so the page isn't an empty box.
@@ -186,10 +158,7 @@ export function WebTerminal() {
   }
 
   async function copyForTerminal() {
-    const cmd =
-      guesses.length > 0
-        ? `curl -L nikzad.io/wordle/${guesses.join(",")}`
-        : "curl -L nikzad.io/wordle";
+    const cmd = "curl -L nikzad.io";
     try {
       await navigator.clipboard.writeText(cmd);
       setCopied(true);
@@ -200,27 +169,25 @@ export function WebTerminal() {
     }
   }
 
-  const placeholder =
-    guesses.length > 0
-      ? `guess ${guesses.length + 1} of ${MAX_GUESSES}: type a word`
-      : 'try "curl nikzad.io/wordle"';
+  const placeholder = 'try "curl nikzad.io" or "help"';
 
   const sideCards = (
     <>
-      <InfoCard title="Play it in your own terminal">
+      <InfoCard title="Try it in your own terminal">
         <p>The same site answers plain curl, no browser needed:</p>
         <pre className="mt-3 overflow-x-auto rounded-lg bg-stone-100 px-3 py-2 font-mono text-xs text-stone-800 dark:bg-stone-950 dark:text-stone-200">
-          curl -L nikzad.io{"\n"}curl -L nikzad.io/wordle
+          curl -L nikzad.io
         </pre>
         <p className="mt-3">
-          The whole Wordle game lives in the address, so each guess adds a word:{" "}
-          <code className="font-mono text-xs">/wordle/crane,stair</code>.
+          The <code className="font-mono text-xs">-L</code> follows the redirect
+          from nikzad.io to www.nikzad.io.
         </p>
       </InfoCard>
-      <InfoCard title="The duel">
+      <InfoCard title="How it knows">
         <p>
-          When you finish, my 2022 Wordle solver plays the same word. Same word
-          for everyone each day, new one at midnight UTC.
+          curl, wget and similar tools say who they are and don&apos;t ask for
+          HTML, so the home page answers them with text. Browsers ask for HTML
+          and get the normal page.
         </p>
       </InfoCard>
     </>
@@ -273,11 +240,6 @@ export function WebTerminal() {
                       }}
                     >
                       {s.text}
-                      {s.bg && TILE_MEANING[s.bg] && (
-                        <span className="sr-only">
-                          {` ${TILE_MEANING[s.bg]}, `}
-                        </span>
-                      )}
                     </span>
                   ))}
                 </pre>
@@ -312,19 +274,23 @@ export function WebTerminal() {
       </Stage>
 
       <Dock label="Terminal shortcuts">
-        <DockButton onClick={() => run("curl nikzad.io")} disabled={busy}>
-          curl nikzad.io
-        </DockButton>
         <DockButton
           variant="primary"
           onClick={() => {
-            setGuesses([]);
-            run("curl nikzad.io/wordle");
+            run("curl nikzad.io");
             inputRef.current?.focus();
           }}
           disabled={busy}
         >
-          {guesses.length > 0 ? "Start over" : "Play today's Wordle"}
+          curl nikzad.io
+        </DockButton>
+        <DockButton
+          onClick={() => {
+            run("help");
+            inputRef.current?.focus();
+          }}
+        >
+          Help
         </DockButton>
         <DockButton onClick={() => setEntries([])}>Clear</DockButton>
         <DockDivider />

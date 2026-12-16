@@ -5,10 +5,8 @@ export type Command =
   | { kind: "empty" }
   | { kind: "help" }
   | { kind: "clear" }
-  /** Fetch a path on this site, e.g. "/" or "/wordle/crane". */
+  /** Fetch a path on this site, e.g. "/". */
   | { kind: "fetch"; path: string }
-  /** A bare five-letter word: the next Wordle guess. */
-  | { kind: "guess"; word: string }
   | { kind: "error"; message: string };
 
 const SITE_HOSTS =
@@ -19,8 +17,6 @@ export function parseCommand(raw: string): Command {
   if (!line) return { kind: "empty" };
   if (/^(help|\?|man curl)$/i.test(line)) return { kind: "help" };
   if (/^(clear|cls)$/i.test(line)) return { kind: "clear" };
-  if (/^[a-z]{5}$/i.test(line))
-    return { kind: "guess", word: line.toLowerCase() };
 
   const parts = line.split(/\s+/);
   if (!/^(curl|wget|http|xh)$/i.test(parts[0])) {
@@ -53,16 +49,6 @@ export function parseCommand(raw: string): Command {
     return { kind: "error", message: "curl: that path doesn't look right." };
   }
   return { kind: "fetch", path: path || "/" };
-}
-
-/** The guesses in a /wordle/a,b,c path, or null for any other path. */
-export function wordleGuesses(path: string): string[] | null {
-  const m = /^\/wordle\/?([^?#]*)/i.exec(path);
-  if (!m) return null;
-  return decodeURIComponent(m[1])
-    .toLowerCase()
-    .split(/[,\s]+/)
-    .filter(Boolean);
 }
 
 /** Which route on this site serves a path typed after "curl nikzad.io". */

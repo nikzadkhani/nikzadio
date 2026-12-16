@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseAnsi, stripAnsi } from "./ansi";
-import { parseCommand, routeFor, wordleGuesses } from "./commands";
+import { parseCommand, routeFor } from "./commands";
 
 describe("parseAnsi", () => {
   it("splits text into styled pieces and resets", () => {
@@ -13,7 +13,7 @@ describe("parseAnsi", () => {
     ]);
   });
 
-  it("handles stacked codes like a Wordle tile", () => {
+  it("handles stacked codes like a coloured label", () => {
     const segs = parseAnsi("\x1b[42m\x1b[30m\x1b[1m A \x1b[0m");
     expect(segs).toEqual([
       { text: " A ", bg: "#16a34a", fg: "#0c0a09", bold: true },
@@ -32,15 +32,13 @@ describe("parseCommand", () => {
       kind: "fetch",
       path: "/",
     });
-    expect(
-      parseCommand("$ curl -L https://www.nikzad.io/wordle/crane")
-    ).toEqual({
+    expect(parseCommand("$ curl -L https://www.nikzad.io/terminal")).toEqual({
       kind: "fetch",
-      path: "/wordle/crane",
+      path: "/terminal",
     });
-    expect(parseCommand("curl -sL nikzad.io/wordle")).toEqual({
+    expect(parseCommand("curl -sL nikzad.io/")).toEqual({
       kind: "fetch",
-      path: "/wordle",
+      path: "/",
     });
   });
 
@@ -50,8 +48,8 @@ describe("parseCommand", () => {
     expect(parseCommand("curl nikzad.io//evil.com").kind).toBe("error");
   });
 
-  it("treats a bare five-letter word as a guess", () => {
-    expect(parseCommand("Crane")).toEqual({ kind: "guess", word: "crane" });
+  it("doesn't treat a bare word as a command", () => {
+    expect(parseCommand("crane").kind).toBe("error");
   });
 
   it("knows help, clear and empty lines", () => {
@@ -63,15 +61,9 @@ describe("parseCommand", () => {
   });
 });
 
-describe("wordle helpers", () => {
-  it("reads guesses from a path", () => {
-    expect(wordleGuesses("/wordle/crane,STAIR")).toEqual(["crane", "stair"]);
-    expect(wordleGuesses("/wordle")).toEqual([]);
-    expect(wordleGuesses("/")).toBeNull();
-  });
-
+describe("routeFor", () => {
   it("serves the home page as text", () => {
     expect(routeFor("/")).toBe("/terminal");
-    expect(routeFor("/wordle/crane")).toBe("/wordle/crane");
+    expect(routeFor("/terminal")).toBe("/terminal");
   });
 });
