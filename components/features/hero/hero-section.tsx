@@ -40,7 +40,7 @@ export function HeroSection() {
             variants={item}
             className="text-fluid-h2 mt-2 text-stone-500 dark:text-stone-400"
           >
-            Software Engineer.
+            Senior Software Engineer.
           </motion.h2>
         </div>
 

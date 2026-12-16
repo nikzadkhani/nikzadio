@@ -14,8 +14,8 @@
         "Optimized the team's vector database, cutting p99 latency by 10x."
       ],
       "skills": [
-        "Python",
         "Go",
+        "Python",
         "AWS",
         "PostgreSQL",
         "DynamoDB",

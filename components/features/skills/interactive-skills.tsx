@@ -103,7 +103,7 @@ export function InteractiveSkills() {
   return (
     <section className="sm:mb-24" data-name="skills-section">
       <h2 className="text-fluid-h2 mb-12 text-stone-900 dark:text-stone-100">
-        Expertise
+        Skills
       </h2>
 
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-8">
