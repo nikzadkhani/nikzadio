@@ -10,7 +10,14 @@ import { readFileSync } from "fs";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
-import { ChessGame, exampleMoves, outcomeOf } from "./chess-game";
+import {
+  ChessGame,
+  RECORD_KEY,
+  addResult,
+  exampleMoves,
+  outcomeOf,
+  readRecord,
+} from "./chess-game";
 
 const MODEL_BYTES = readFileSync(
   path.join(__dirname, "../../../public/chess", MODEL.file)
@@ -59,6 +66,7 @@ function typeMove(text: string) {
 
 describe("ChessGame", () => {
   beforeEach(() => {
+    window.localStorage.clear();
     serveModel();
   });
   afterEach(() => {
@@ -158,7 +166,7 @@ describe("ChessGame", () => {
     render(<ChessGame initialFen="6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1" />);
     await ready();
     typeMove("Ra8");
-    await statusIs("Checkmate. You beat me.");
+    await statusIs("Checkmate. You win.");
     expect(
       (screen.getByRole("button", { name: "Resign" }) as HTMLButtonElement)
         .disabled
@@ -268,11 +276,11 @@ describe("ChessGame", () => {
   it("shows its top picks for your move", async () => {
     render(<ChessGame />);
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "My picks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hints" }));
     await waitFor(() =>
       expect(
         screen
-          .getByText("What I'd play here")
+          .getByText("What Nikzad would play")
           .parentElement!.querySelectorAll("li").length
       ).toBe(3)
     );
@@ -284,20 +292,81 @@ describe("ChessGame", () => {
       vi.fn(() => new Promise<Response>(() => {}))
     );
     render(<ChessGame />);
-    expect(
-      screen.getByText("Downloading my brain, 0.0 of 1.2 MB")
-    ).toBeTruthy();
+    expect(screen.getByText("Downloading the bot, 0.0 of 1.2 MB")).toBeTruthy();
     await statusIs("Your move."); // you can move first while it loads
   });
 
   it("explains a failed model download and recovers on retry", async () => {
     const f = serveModel(false);
     render(<ChessGame />);
-    await statusIs("I couldn't load my brain.");
+    await statusIs("The bot couldn't load.");
     serveModel(true);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await ready();
     expect(f).toHaveBeenCalled();
+  });
+
+  const recordChip = (label: string) =>
+    document
+      .querySelector('[data-name="chess-record"]')!
+      .textContent!.match(new RegExp(`${label}(\\d+)`))?.[1];
+
+  it("counts a win once, keeps it after a reload, and resets", async () => {
+    const { unmount } = render(
+      <ChessGame initialFen="6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1" />
+    );
+    await ready();
+    expect(recordChip("Wins")).toBe("0");
+    typeMove("Ra8");
+    await statusIs("Checkmate. You win.");
+    await waitFor(() => expect(recordChip("Wins")).toBe("1"));
+    // A take back after the end doesn't count the same game twice.
+    fireEvent.click(screen.getByRole("button", { name: "Take back" }));
+    typeMove("Ra8");
+    await statusIs("Checkmate. You win.");
+    expect(recordChip("Wins")).toBe("1");
+    expect(JSON.parse(window.localStorage.getItem(RECORD_KEY)!)).toEqual({
+      wins: 1,
+      draws: 0,
+      losses: 0,
+    });
+    unmount();
+    render(<ChessGame />);
+    await waitFor(() => expect(recordChip("Wins")).toBe("1"));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(recordChip("Wins")).toBe("0");
+    expect(readRecord()).toEqual({ wins: 0, draws: 0, losses: 0 });
+  });
+
+  it("counts a resignation as a loss and a stalemate as a draw", async () => {
+    const { container, unmount } = render(<ChessGame />);
+    await ready();
+    tap(container, "e2", "e4");
+    await statusIs("Your move.");
+    fireEvent.click(screen.getByRole("button", { name: "Resign" }));
+    await waitFor(() => expect(recordChip("Losses")).toBe("1"));
+    unmount();
+    render(<ChessGame initialFen="7k/8/6Q1/8/8/8/8/6K1 w - - 0 1" />);
+    await ready();
+    typeMove("Kf2");
+    await statusIs("Stalemate. It's a draw.");
+    await waitFor(() => expect(recordChip("Draws")).toBe("1"));
+    expect(recordChip("Losses")).toBe("1");
+  });
+
+  it("reads a damaged record as zeros", () => {
+    window.localStorage.setItem(RECORD_KEY, "{not json");
+    expect(readRecord()).toEqual({ wins: 0, draws: 0, losses: 0 });
+    window.localStorage.setItem(
+      RECORD_KEY,
+      JSON.stringify({ wins: -2, draws: "3", losses: 4.7 })
+    );
+    expect(readRecord()).toEqual({ wins: 0, draws: 0, losses: 4 });
+    expect(addResult({ wins: 1, draws: 0, losses: 0 }, "draw")).toEqual({
+      wins: 1,
+      draws: 1,
+      losses: 0,
+    });
   });
 
   it("names pieces for screen readers", async () => {

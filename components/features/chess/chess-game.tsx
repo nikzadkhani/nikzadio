@@ -80,6 +80,43 @@ function orList(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
 }
 
+export type GameRecord = { wins: number; draws: number; losses: number };
+export const RECORD_KEY = "nikzad-chess-record";
+const EMPTY_RECORD: GameRecord = { wins: 0, draws: 0, losses: 0 };
+
+/** The visitor's record against the bot, kept in this browser. Zeros if none or unreadable. */
+export function readRecord(): GameRecord {
+  try {
+    const raw = window.localStorage.getItem(RECORD_KEY);
+    if (!raw) return EMPTY_RECORD;
+    const r = JSON.parse(raw) as Partial<GameRecord>;
+    const n = (v: unknown) =>
+      typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
+    return { wins: n(r.wins), draws: n(r.draws), losses: n(r.losses) };
+  } catch {
+    return EMPTY_RECORD;
+  }
+}
+
+function saveRecord(r: GameRecord) {
+  try {
+    window.localStorage.setItem(RECORD_KEY, JSON.stringify(r));
+  } catch {
+    // Private mode or storage off: the count still works until reload.
+  }
+}
+
+export function addResult(
+  r: GameRecord,
+  result: Outcome["result"]
+): GameRecord {
+  return {
+    wins: r.wins + (result === "win" ? 1 : 0),
+    draws: r.draws + (result === "draw" ? 1 : 0),
+    losses: r.losses + (result === "loss" ? 1 : 0),
+  };
+}
+
 const MIN_THINK_MS = 450; // so the reply doesn't land the instant you let go of a piece
 const PROMOTIONS = [
   { p: "q", name: "Queen" },
@@ -97,8 +134,8 @@ export function outcomeOf(game: Chess, player: Color): Outcome | null {
   if (game.isCheckmate()) {
     const loser = game.turn();
     return loser === player
-      ? { text: "Checkmate. I win this one.", result: "loss" }
-      : { text: "Checkmate. You beat me.", result: "win" };
+      ? { text: "Checkmate. The bot wins this one.", result: "loss" }
+      : { text: "Checkmate. You win.", result: "win" };
   }
   if (game.isStalemate())
     return { text: "Stalemate. It's a draw.", result: "draw" };
@@ -185,6 +222,9 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
   const [typedError, setTypedError] = useState("");
   const [botFailed, setBotFailed] = useState(false);
   const gameId = useRef(0); // bumps on new game / take back so stale bot replies are dropped
+  const [record, setRecord] = useState<GameRecord>(EMPTY_RECORD);
+  const round = useRef(0); // bumps on new game only; each round counts toward the record once
+  const counted = useRef(-1);
 
   const game = gameRef.current;
   const outcome = useMemo(
@@ -195,6 +235,25 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
   const myTurn = !over && game.turn() === player;
   const history = useMemo(() => game.history({ verbose: true }), [fen]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastMove = history[history.length - 1];
+
+  // Load the record after mount, so the server render and first paint match.
+  useEffect(() => setRecord(readRecord()), []);
+
+  // Count a finished game once. A take back after the end doesn't count it again.
+  useEffect(() => {
+    const result = resigned ? "loss" : outcome?.result;
+    if (!result || counted.current === round.current) return;
+    counted.current = round.current;
+    // Read storage fresh so a second open tab doesn't overwrite this one's count.
+    const next = addResult(readRecord(), result);
+    saveRecord(next);
+    setRecord(next);
+  }, [outcome, resigned]);
+
+  const resetRecord = useCallback(() => {
+    saveRecord(EMPTY_RECORD);
+    setRecord(EMPTY_RECORD);
+  }, []);
 
   const sync = useCallback(() => {
     setFen(gameRef.current.fen());
@@ -223,7 +282,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
           choicesFromLogits(logits, gameRef.current, BOT_TEMPERATURE)
         );
         const played = gameRef.current.move(move.san);
-        setAnnounce(`I played ${played.san}.`);
+        setAnnounce(`The bot played ${played.san}.`);
         sync();
       })
       .catch(() => {
@@ -245,7 +304,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
     sync,
   ]);
 
-  // "What I'd play here": the net's top picks for your side, on your turn.
+  // Hints: the net's top picks for your side, on your turn.
   useEffect(() => {
     if (!showPicks || !myTurn || modelStatus !== "ready") {
       setPicks([]);
@@ -321,6 +380,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
   const newGame = useCallback(
     (as: Color = player) => {
       gameId.current++;
+      round.current++;
       gameRef.current = new Chess();
       setPlayer(as);
       setOrientation(as === "w" ? "white" : "black");
@@ -333,7 +393,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
       setAnnounce(
         as === "w"
           ? "New game. You have white."
-          : "New game. You have black, so I move first."
+          : "New game. You have black, so the bot moves first."
       );
       sync();
     },
@@ -436,9 +496,9 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
       ? "You resigned. Good game."
       : outcome!.text
     : modelStatus === "error"
-      ? "I couldn't load my brain."
+      ? "The bot couldn't load."
       : botFailed
-        ? "Something went wrong on my side. Try a new game."
+        ? "The bot hit an error. Try a new game."
         : thinking || (!myTurn && modelStatus === "loading")
           ? modelStatus === "loading"
             ? "Getting ready…"
@@ -570,11 +630,43 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                     />
                   </div>
                   <p className="text-xs text-stone-500 tabular-nums dark:text-stone-400">
-                    Downloading my brain, {(loaded / 1e6).toFixed(1)} of{" "}
+                    Downloading the bot, {(loaded / 1e6).toFixed(1)} of{" "}
                     {(total / 1e6).toFixed(1)} MB
                   </p>
                 </div>
               )}
+            </div>
+
+            <div className="border-t border-stone-200 pt-3 dark:border-stone-800">
+              <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold text-stone-900 dark:text-stone-50">
+                  Your record
+                </p>
+                {record.wins + record.draws + record.losses > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetRecord}
+                    className={cn(
+                      motion,
+                      "text-xs text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                    )}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              <div
+                data-name="chess-record"
+                className="flex flex-wrap gap-x-5 gap-y-1"
+              >
+                <StatChip
+                  label="Wins"
+                  value={record.wins}
+                  tone={record.wins > 0 ? "good" : "neutral"}
+                />
+                <StatChip label="Draws" value={record.draws} />
+                <StatChip label="Losses" value={record.losses} />
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-x-5 gap-y-1">
@@ -595,7 +687,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
             {showPicks && (
               <div className="border-t border-stone-200 pt-3 dark:border-stone-800">
                 <p className="mb-2 text-sm font-semibold text-stone-900 dark:text-stone-50">
-                  What I&apos;d play here
+                  What Nikzad would play
                 </p>
                 {myTurn && picks.length > 0 ? (
                   <ul className="space-y-1.5">
@@ -635,7 +727,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                 <p className="text-sm text-stone-500 dark:text-stone-400">
                   {player === "w"
                     ? "Drag a piece or tap it, then tap where it goes."
-                    : "I'm white, so I go first."}
+                    : "The bot has white, so it moves first."}
                 </p>
               ) : (
                 <ol className="max-h-40 overflow-y-auto font-mono text-sm text-stone-700 lg:max-h-64 dark:text-stone-300">
@@ -732,7 +824,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
           Flip
         </DockButton>
         <DockButton pressed={showPicks} onClick={() => setShowPicks((v) => !v)}>
-          My picks
+          Hints
         </DockButton>
       </Dock>
     </div>
