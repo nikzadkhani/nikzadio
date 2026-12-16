@@ -197,6 +197,27 @@ export function WebTerminal() {
       ? `guess ${guesses.length + 1} of ${MAX_GUESSES}: type a word`
       : 'try "curl nikzad.io/wordle"';
 
+  const sideCards = (
+    <>
+      <InfoCard title="Play it in your own terminal">
+        <p>The same site answers plain curl, no browser needed:</p>
+        <pre className="mt-3 overflow-x-auto rounded-lg bg-stone-100 px-3 py-2 font-mono text-xs text-stone-800 dark:bg-stone-950 dark:text-stone-200">
+          curl -L nikzad.io{"\n"}curl -L nikzad.io/wordle
+        </pre>
+        <p className="mt-3">
+          The whole Wordle game lives in the address, so each guess adds a word:{" "}
+          <code className="font-mono text-xs">/wordle/crane,stair</code>.
+        </p>
+      </InfoCard>
+      <InfoCard title="The duel">
+        <p>
+          When you finish, my 2022 Wordle solver plays the same word. Same word
+          for everyone each day, new one at midnight UTC.
+        </p>
+      </InfoCard>
+    </>
+  );
+
   return (
     <div data-name="web-terminal">
       <Stage label="Terminal">
@@ -225,7 +246,7 @@ export function WebTerminal() {
               role="log"
               aria-live="polite"
               aria-label="Terminal output"
-              className="h-[26rem] overflow-auto px-4 py-3 font-mono text-[12px] leading-[1.55] sm:text-[13px]"
+              className="h-[22rem] overflow-auto px-4 py-3 font-mono text-[12px] leading-[1.55] sm:h-[26rem] sm:text-[13px]"
               onClick={() => {
                 if (!window.getSelection()?.toString())
                   inputRef.current?.focus();
@@ -238,7 +259,7 @@ export function WebTerminal() {
                       <span className="text-teal-400">$</span> {entry.command}
                     </div>
                   )}
-                  <pre className="font-mono whitespace-pre">
+                  <pre className="font-mono [overflow-wrap:anywhere] whitespace-pre-wrap sm:[overflow-wrap:normal] sm:whitespace-pre">
                     {entry.output.map((s, i) => (
                       <span
                         key={i}
@@ -281,25 +302,7 @@ export function WebTerminal() {
             </form>
           </div>
 
-          <div className="space-y-4">
-            <InfoCard title="Play it in your own terminal">
-              <p>The same site answers plain curl, no browser needed:</p>
-              <pre className="mt-3 overflow-x-auto rounded-lg bg-stone-100 px-3 py-2 font-mono text-xs text-stone-800 dark:bg-stone-950 dark:text-stone-200">
-                curl -L nikzad.io{"\n"}curl -L nikzad.io/wordle
-              </pre>
-              <p className="mt-3">
-                The whole Wordle game lives in the address, so each guess adds a
-                word:{" "}
-                <code className="font-mono text-xs">/wordle/crane,stair</code>.
-              </p>
-            </InfoCard>
-            <InfoCard title="The duel">
-              <p>
-                When you finish, my 2022 Wordle solver plays the same word. Same
-                word for everyone each day, new one at midnight UTC.
-              </p>
-            </InfoCard>
-          </div>
+          <div className="hidden space-y-4 lg:block">{sideCards}</div>
         </div>
         <div className="h-6" />
       </Stage>
@@ -325,6 +328,10 @@ export function WebTerminal() {
           {copied ? "Copied" : "Copy for my terminal"}
         </DockButton>
       </Dock>
+
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:hidden">
+        {sideCards}
+      </div>
     </div>
   );
 }
