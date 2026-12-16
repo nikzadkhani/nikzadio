@@ -311,12 +311,36 @@ export function StyleBooth() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async function share() {
-    const blob = await toBlob();
-    if (!blob) return;
-    const file = new File([blob], `style-booth-${styleId}.png`, {
-      type: "image/png",
+  // Safari only lets share() open the share sheet straight from a tap, and
+  // turning the canvas into a PNG takes long enough to lose that tap. So the
+  // PNG is made as soon as a painting finishes, and the tap just shares it.
+  const shareFile = useRef<File | null>(null);
+  const doneAt = status.kind === "done" ? status.ms : null;
+  useEffect(() => {
+    shareFile.current = null;
+    if (doneAt === null || !canShare) return;
+    let live = true;
+    toBlob().then((blob) => {
+      if (live && blob) {
+        shareFile.current = new File([blob], `style-booth-${styleId}.png`, {
+          type: "image/png",
+        });
+      }
     });
+    return () => {
+      live = false;
+    };
+  }, [doneAt, canShare, styleId]);
+
+  async function share() {
+    let file = shareFile.current;
+    if (!file) {
+      const blob = await toBlob();
+      if (!blob) return;
+      file = new File([blob], `style-booth-${styleId}.png`, {
+        type: "image/png",
+      });
+    }
     await navigator.share({ files: [file] }).catch(() => {});
   }
 
