@@ -424,99 +424,103 @@ export function FrozenLakePlayground() {
             )}
           </div>
 
-          <div className="relative mx-auto w-full max-w-[30rem]">
-            <div
-              role="grid"
-              aria-label={`Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`}
-              className="grid touch-none gap-px rounded-lg border border-[#d8e2ea] bg-[#c6dfec] p-1.5 shadow-[inset_0_0_0_6px_#f7fafc] select-none sm:p-2 sm:shadow-[inset_0_0_0_8px_#f7fafc] dark:border-[#33414c] dark:bg-[#132634] dark:shadow-[inset_0_0_0_6px_#28333c] sm:dark:shadow-[inset_0_0_0_8px_#28333c]"
-              style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={endPaint}
-              onPointerCancel={endPaint}
-              onPointerLeave={() => {
-                endPaint();
-                setInspectIdx(null);
-              }}
-            >
-              {lake.cells.map((cell, idx) => {
-                const visited = agent.visits[idx] > 0;
-                const onTrail = trailSet.has(idx) && cell !== "H";
-                const label =
-                  cell === "S"
-                    ? "Start"
-                    : cell === "G"
-                      ? "Goal"
-                      : cell === "H"
-                        ? "Hole"
-                        : visited
-                          ? `Ice, agent goes ${ACTIONS[policy[idx]]}`
-                          : "Ice";
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    role="gridcell"
-                    data-cell={idx}
-                    ref={(el) => {
-                      cellRefs.current[idx] = el;
-                    }}
-                    tabIndex={idx === focusIdx ? 0 : -1}
-                    aria-label={label}
-                    onKeyDown={(e) => onCellKey(e, idx)}
-                    onFocus={() => {
-                      setFocusIdx(idx);
-                      setInspectIdx(idx);
-                    }}
-                    onBlur={() => setInspectIdx(null)}
-                    className={cn(
-                      "relative flex aspect-square items-center justify-center overflow-hidden rounded-[3px] text-[10px] font-bold focus-visible:z-10",
-                      cell === "H"
-                        ? "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
-                        : cell === "G"
-                          ? "bg-[#f7fafc] text-emerald-700 dark:bg-[#28333c] dark:text-emerald-300"
-                          : cell === "S"
-                            ? "bg-[#f7fafc] text-sky-900 dark:bg-[#28333c] dark:text-sky-100"
-                            : "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
-                    )}
-                  >
-                    {cell === "F" && <IceCracks idx={idx} />}
-                    {cell === "F" && visited && (
-                      <span
-                        aria-hidden
-                        className="absolute inset-0 bg-sky-400 transition-opacity duration-300 dark:bg-sky-500"
-                        style={{ opacity: shade[idx] }}
-                      />
-                    )}
-                    {cell === "H" && <OpenWater idx={idx} />}
-                    {cell === "S" && <span aria-hidden>S</span>}
-                    {cell === "G" && <FlagIcon />}
-                    {cell === "F" && visited && (
-                      <ArrowIcon action={policy[idx]} />
-                    )}
-                    {onTrail && idx !== agentAt && (
-                      <span
-                        aria-hidden
-                        className="absolute h-[18%] w-[18%] rounded-full bg-orange-400/80"
-                      />
-                    )}
-                    {idx === agentAt && (agent.episodes > 0 || stepping) && (
-                      <span
-                        aria-hidden
-                        className="absolute h-1/2 w-1/2 rounded-full bg-orange-500 shadow ring-2 ring-white dark:ring-stone-900"
-                      />
-                    )}
-                  </button>
-                );
-              })}
+          <div className="mx-auto w-full max-w-[30rem] rounded-lg border border-stone-200 bg-[#f3f6f8] p-2 sm:p-3 dark:border-stone-700 dark:bg-[#262f36]">
+            <div className="relative">
+              <div
+                role="grid"
+                aria-label={`Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`}
+                className="grid touch-none gap-px overflow-hidden rounded-[6px] bg-[#cbe2ee] ring-1 ring-[#b3d4e4] select-none dark:bg-[#15293a] dark:ring-[#2f4b5f]"
+                style={{
+                  gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+                }}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={endPaint}
+                onPointerCancel={endPaint}
+                onPointerLeave={() => {
+                  endPaint();
+                  setInspectIdx(null);
+                }}
+              >
+                {lake.cells.map((cell, idx) => {
+                  const visited = agent.visits[idx] > 0;
+                  const onTrail = trailSet.has(idx) && cell !== "H";
+                  const label =
+                    cell === "S"
+                      ? "Start"
+                      : cell === "G"
+                        ? "Goal"
+                        : cell === "H"
+                          ? "Hole"
+                          : visited
+                            ? `Ice, agent goes ${ACTIONS[policy[idx]]}`
+                            : "Ice";
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      role="gridcell"
+                      data-cell={idx}
+                      ref={(el) => {
+                        cellRefs.current[idx] = el;
+                      }}
+                      tabIndex={idx === focusIdx ? 0 : -1}
+                      aria-label={label}
+                      onKeyDown={(e) => onCellKey(e, idx)}
+                      onFocus={() => {
+                        setFocusIdx(idx);
+                        setInspectIdx(idx);
+                      }}
+                      onBlur={() => setInspectIdx(null)}
+                      className={cn(
+                        "relative flex aspect-square items-center justify-center overflow-hidden text-[10px] font-bold focus-visible:z-10",
+                        cell === "H"
+                          ? "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
+                          : cell === "G"
+                            ? "bg-[#f3f6f8] text-emerald-700 dark:bg-[#262f36] dark:text-emerald-300"
+                            : cell === "S"
+                              ? "bg-[#f3f6f8] text-sky-900 dark:bg-[#262f36] dark:text-sky-100"
+                              : "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
+                      )}
+                    >
+                      {cell === "F" && <IceCracks idx={idx} />}
+                      {cell === "F" && visited && (
+                        <span
+                          aria-hidden
+                          className="absolute inset-0 bg-sky-400 transition-opacity duration-300 dark:bg-sky-500"
+                          style={{ opacity: shade[idx] }}
+                        />
+                      )}
+                      {cell === "H" && <OpenWater idx={idx} />}
+                      {cell === "S" && <span aria-hidden>S</span>}
+                      {cell === "G" && <FlagIcon />}
+                      {cell === "F" && visited && (
+                        <ArrowIcon action={policy[idx]} />
+                      )}
+                      {onTrail && idx !== agentAt && (
+                        <span
+                          aria-hidden
+                          className="absolute h-[18%] w-[18%] rounded-full bg-orange-400/80"
+                        />
+                      )}
+                      {idx === agentAt && (agent.episodes > 0 || stepping) && (
+                        <span
+                          aria-hidden
+                          className="absolute h-1/2 w-1/2 rounded-full bg-orange-500 shadow ring-2 ring-white dark:ring-stone-900"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              {route && route.cells.length > 1 && (
+                <RouteLine
+                  size={size}
+                  cells={route.cells}
+                  reaches={route.end === "goal"}
+                />
+              )}
             </div>
-            {route && route.cells.length > 1 && (
-              <RouteLine
-                size={size}
-                cells={route.cells}
-                reaches={route.end === "goal"}
-              />
-            )}
           </div>
           <p
             className="mx-auto mt-4 min-h-[2.5rem] max-w-[30rem] text-center text-sm text-stone-600 dark:text-stone-300"
@@ -647,7 +651,9 @@ function FlagIcon() {
 
 /** A stable small number per square, so each square keeps its own look. */
 function variantOf(idx: number, count: number) {
-  return (Math.imul(idx + 1, 2654435761) >>> 0) % count;
+  let x = Math.imul(idx + 1, 374761393);
+  x = Math.imul(x ^ (x >>> 13), 1274126177);
+  return ((x ^ (x >>> 16)) >>> 0) % count;
 }
 
 /** Hairline cracks in the ice. Some squares are left clear. */
@@ -682,15 +688,22 @@ function IceCracks({ idx }: { idx: number }) {
   );
 }
 
-/** Uneven patches of open water where the ice has broken through. */
+/** Ragged patches of open water where the ice has broken through. */
 const WATER = [
-  "M3.2 6.1C3.9 3.6 6.8 2.4 9.4 2.9c2.7.5 4.3 2.6 3.9 5.2-.3 2.2-1.4 4.6-4 5.1-2.4.5-5.4-.2-6.1-2.4-.4-1.4-.4-3.4 0-4.7z",
-  "M2.8 8.4c-.3-2.6 1.6-5 4.2-5.4 1.9-.3 3.2.6 4.6.4 1.6-.2 2.2 1.6 1.9 3.2-.2 1.3.7 2.4.3 3.8-.6 2.3-3 3.3-5.3 3.2-2.8-.1-5.4-2.3-5.7-5.2z",
-  "M4 4.6c1.6-1.7 4.6-1.9 6.6-.9 1.9 1 3 3.2 2.6 5.3-.4 2.3-2.4 4.2-4.8 4.3-2.3.1-4.7-1-5.4-3.2-.6-1.8-.3-4.1 1-5.5z",
+  "M2.2 5.4 4.6 2.6l3 .9 2.6-1.4 3.3 1.9.6 3.1 1.5 2.3-1.7 3-3.1 1.7-2.6-.6-2.4 1-2.6-1.9-.4-2.8L1.4 8z",
+  "M3 3.6 6.2 2l2.2 1.2L11.9 2l2 2.8-.5 2.6 1.2 2.9-2.4 2.3-.4 2.1-3.4-.6-2.3 1.4-2.2-2-2.6-.8.4-3.2-1.5-2.2 1.6-2.5z",
+  "M4.4 2.4 8 3.1l3.1-1.3 2.2 2.5-.3 2.9 1.6 2.2-2.1 2.4.4 2.4-3.3.3-2.3-1.3-2.9 1.2-1.6-2.7.9-2.4-1.9-2.3 1.4-2.5z",
+];
+
+/** A loose chip of ice floating in the water. */
+const FLOES = [
+  "M9.4 9.2 11 8.5l.8 1.2-1.5.9z",
+  "M5.2 6.4l1.4-.5.5 1-1.3.6z",
+  "M7.8 10.6l1.7-.2.2 1.1-1.6.2z",
 ];
 
 function OpenWater({ idx }: { idx: number }) {
-  const d = WATER[variantOf(idx, WATER.length)];
+  const v = variantOf(idx, WATER.length);
   return (
     <svg
       aria-hidden
@@ -698,18 +711,12 @@ function OpenWater({ idx }: { idx: number }) {
       className="absolute inset-0 h-full w-full"
     >
       <path
-        d={d}
-        strokeWidth="1.1"
+        d={WATER[v]}
+        strokeWidth="0.8"
         strokeLinejoin="round"
-        className="fill-[#1f4e6e] stroke-[#f4fafd] dark:fill-[#06121b] dark:stroke-[#4a6e86]"
+        className="fill-[#1d4a68] stroke-white dark:fill-[#061019] dark:stroke-[#5b8199]"
       />
-      <path
-        d="M6.2 9.6q1.8-1 3.6 0"
-        fill="none"
-        strokeWidth="0.5"
-        strokeLinecap="round"
-        className="stroke-[#4c80a3] dark:stroke-[#1d3a50]"
-      />
+      <path d={FLOES[v]} className="fill-[#cfe6f2] dark:fill-[#3a5a6e]" />
     </svg>
   );
 }
@@ -733,7 +740,7 @@ function RouteLine({
       data-testid="route"
       data-reaches={reaches}
       viewBox={`0 0 ${size} ${size}`}
-      className="pointer-events-none absolute inset-[7px] h-[calc(100%-14px)] w-[calc(100%-14px)] sm:inset-[9px] sm:h-[calc(100%-18px)] sm:w-[calc(100%-18px)]"
+      className="pointer-events-none absolute inset-0 h-full w-full"
     >
       <polyline
         points={points}
