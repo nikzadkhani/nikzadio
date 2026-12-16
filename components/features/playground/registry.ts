@@ -61,6 +61,16 @@ export const experiments: Experiment[] = [
     art: "terminal",
     live: false,
   },
+
+  {
+    slug: "wordle",
+    title: "Wordle solvers",
+    eyebrow: "Statistics · 2022",
+    blurb:
+      "My 2022 letter-frequency strategies against information gain and minimax, on the same 871 words.",
+    art: "terminal",
+    live: true,
+  },
 ];
 
 export const PLAYGROUND_PATH = "/playground";
