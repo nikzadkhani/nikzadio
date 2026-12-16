@@ -5,7 +5,7 @@ import { ExperienceShell, HowItWorks } from "@/features/playground";
 export const metadata: Metadata = {
   title: "Aquarium",
   description:
-    "My 2021 OpenGL fish tank next to a reef, a kelp forest and a deep sea built the same way, drawn in WebGL in your browser.",
+    "My 2021 OpenGL fish tank next to a reef, a kelp forest and a deep sea. Drag the divider to compare them and tap the water to feed the fish.",
   alternates: { canonical: "/playground/aquarium" },
 };
 
@@ -13,19 +13,14 @@ export default function AquariumPage() {
   return (
     <ExperienceShell
       slug="aquarium"
+      source="https://github.com/nikzadkhani/Fish-Tank"
       lede={
         <p>
           In 2021 I built a fish tank in Java and OpenGL to learn matrix math.
-          Here it is next to a reef, a kelp forest and a deep sea built the same
-          way. Pick a theme, drag the divider to compare, and tap the water to
-          feed.
+          Here it is next to three new tanks built the same way: a reef, a kelp
+          forest and a deep sea. Pick one, drag the divider to compare, and tap
+          the water to feed the fish.
         </p>
-      }
-      meta={
-        <>
-          <p>WebGL 1, no 3D library</p>
-          <p>Reef, kelp forest, deep sea</p>
-        </>
       }
       notes={
         <HowItWorks>
@@ -39,25 +34,7 @@ export default function AquariumPage() {
           <p>
             The left side of the divider draws every animal as the 2021 fish.
             The right side gives each species its own shape and its own way of
-            moving. Clownfish keep to their anemone, tangs row with their side
-            fins, topsmelt swim as a school, and jellyfish pulse their bells to
-            rise. The blacktip shark hunts now and then, and the leopard shark
-            leaves the fish alone.
-          </p>
-          <p>
-            Moving the code to the web turned up three bugs in the 2021 version.
-            Turning around rolled fish belly-up, because the body rotated about
-            X before Y. The shark&apos;s fins faced forward like plates, and its
-            tail fin lay flat. Both tanks here have the fixes.
-          </p>
-          <p>
-            <a
-              href="https://github.com/nikzadkhani/Fish-Tank"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              The 2021 code on GitHub
-            </a>
+            moving, listed under the tank.
           </p>
         </HowItWorks>
       }
