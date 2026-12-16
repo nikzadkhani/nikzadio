@@ -8,7 +8,7 @@ import type { Summary } from "@/lib/wordle/strategies";
 export const metadata: Metadata = {
   title: "Wordle solvers",
   description:
-    "Ten ways to solve Wordle, from Nikzad Khani's 2022 letter-frequency strategies to information gain and minimax, played on the same words.",
+    "Watch Nikzad Khani's 2022 Wordle strategies and three well-known solvers race to guess the same word.",
   alternates: { canonical: "/playground/wordle" },
 };
 
@@ -25,21 +25,10 @@ export default function WordlePage() {
       slug="wordle"
       lede={
         <p>
-          In 2022 I wrote a Wordle solver to test a few statistical ways of
-          picking the next word. Here my six strategies play the same{" "}
-          {bench.answerCount} answers as three well-known ones, so you can see
-          which ideas hold up.
+          In 2022 I wrote some Wordle strategies based on how common each letter
+          is. Type a word and watch them race three well-known solvers to guess
+          it.
         </p>
-      }
-      meta={
-        <>
-          <p>{summaries.answers.length} strategies</p>
-          <p>
-            {bench.answerCount} answers, {bench.bankCount.toLocaleString()}{" "}
-            allowed guesses
-          </p>
-          <p>Every game played ahead of time</p>
-        </>
       }
       notes={
         <HowItWorks>
@@ -55,16 +44,14 @@ export default function WordlePage() {
             The baselines come from later work on Wordle. Information gain picks
             the guess whose colours split the possible words most evenly.
             Minimax picks the guess whose worst outcome leaves the fewest words.
-            Both may guess any allowed word, even one that can&apos;t be the
-            answer, so I also ran information gain limited to possible words,
-            the same limit my strategies have.
+            Both may guess any allowed word, including ones that can&apos;t be
+            the answer. The version limited to possible words plays by the same
+            rule as mine.
           </p>
           <p>
             Every strategy starts from the same{" "}
-            {bench.bankCount.toLocaleString()} allowed words, without knowing
-            which ones are likely answers, and colours repeated letters the way
-            Wordle does. The 2022 code got repeated letters wrong, so these
-            numbers use the fixed scoring. Games keep going past six guesses so
+            {bench.bankCount.toLocaleString()} allowed words and sees the same
+            colours Wordle would show. Games keep going past six guesses, so
             every strategy gets a count.
           </p>
           <p>

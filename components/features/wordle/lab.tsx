@@ -181,8 +181,6 @@ export function WordleLab({
               />
             </div>
           )}
-          {/* Room for the dock, which overlaps the stage's bottom edge. */}
-          <div aria-hidden className="h-6" />
         </Stage>
         <Dock label="Replay controls">
           <DockButton
@@ -492,8 +490,8 @@ function Leaderboard({
             How they compare
           </h2>
           <p className="text-sm text-stone-500 dark:text-stone-400">
-            Every strategy played the same {count.toLocaleString()} words under
-            the same rules. Fewer guesses is better.
+            How each strategy did over all {count.toLocaleString()} words. Fewer
+            guesses is better.
           </p>
         </div>
         {summaries.bank && (

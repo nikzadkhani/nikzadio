@@ -72,14 +72,14 @@ export const STRATEGIES: readonly StrategyInfo[] = [
     name: "Least likely, by position",
     origin: "mine",
     summary:
-      "Picks the possible word whose letters are rarest in their spots. A deliberately bad control.",
+      "Picks the possible word whose letters are rarest in their spots. Bad on purpose.",
   },
   {
     id: "min-set",
     name: "Least likely, by letter",
     origin: "mine",
     summary:
-      "Picks the possible word made of the rarest letters. A deliberately bad control.",
+      "Picks the possible word made of the rarest letters. Also bad on purpose.",
   },
   {
     id: "entropy",

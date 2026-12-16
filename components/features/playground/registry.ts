@@ -67,7 +67,7 @@ export const experiments: Experiment[] = [
     title: "Wordle solvers",
     eyebrow: "Statistics · 2022",
     blurb:
-      "My 2022 letter-frequency strategies against information gain and minimax, on the same 871 words.",
+      "Pick a word and watch my 2022 Wordle strategies and three well-known solvers try to guess it.",
     art: "terminal",
     live: true,
   },
