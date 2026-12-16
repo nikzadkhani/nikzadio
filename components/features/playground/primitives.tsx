@@ -1,12 +1,22 @@
-// Building blocks every Playground experiment shares, so they look like one
-// set: a stage card that holds the toy, a dark control dock that floats over
-// the stage's bottom edge, small stat chips and a side card for explanations.
+// Building blocks every Playground experiment shares, so they read as one
+// set. The rules behind them are in DESIGN.md: hairlines rather than cards,
+// mono only for live numbers and code, one accent, and the same short
+// transition everywhere.
 //
-// None of these use hooks, so they work in server and client components.
+// Only Segmented takes a callback, and none use hooks, so they all work in
+// server and client components.
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/utils/cn";
 
+/**
+ * The one transition every Playground control uses: 150ms, a quick ease-out,
+ * and none at all when the visitor asks for reduced motion.
+ */
+export const motion =
+  "transition-[color,background-color,border-color,opacity,transform] duration-150 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
+
+/** The surface the experiment draws on. The only filled box in the frame. */
 export function Stage({
   children,
   className,
@@ -22,7 +32,7 @@ export function Stage({
       aria-label={label}
       data-name="pg-stage"
       className={cn(
-        "relative rounded-[28px] border border-stone-200 bg-stone-100 p-4 sm:p-6 dark:border-stone-800 dark:bg-[#141210]",
+        "relative rounded-xl border border-stone-200 bg-stone-50 p-3 sm:p-5 dark:border-stone-800 dark:bg-[#141210]",
         className
       )}
     >
@@ -33,7 +43,8 @@ export function Stage({
 
 /**
  * The control bar. Place it right after a <Stage>: it pulls itself up so it
- * sits across the stage's bottom edge. On small screens it wraps.
+ * sits across the stage's bottom edge, the same dark pill as the site nav.
+ * On small screens it wraps.
  */
 export function Dock({
   children,
@@ -45,13 +56,13 @@ export function Dock({
   className?: string;
 }) {
   return (
-    <div className="relative z-10 -mt-7 flex justify-center px-2">
+    <div className="relative z-10 -mt-6 flex justify-center px-2">
       <div
         role="toolbar"
         aria-label={label}
         data-name="pg-dock"
         className={cn(
-          "flex max-w-full flex-wrap items-center justify-center gap-1 rounded-[22px] border border-stone-800 bg-stone-900 p-1.5 text-stone-300 shadow-xl shadow-stone-900/20 sm:rounded-full dark:border-stone-300 dark:bg-stone-100 dark:text-stone-600 dark:shadow-black/40",
+          "flex max-w-full flex-wrap items-center justify-center gap-1 rounded-[22px] bg-stone-900 p-1.5 text-stone-300 sm:rounded-full dark:bg-stone-100 dark:text-stone-600",
           className
         )}
       >
@@ -71,6 +82,7 @@ export function DockDivider() {
 }
 
 type DockButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  /** One primary button per experiment: the thing to press first. */
   variant?: "primary" | "default";
   /** For on/off controls. Sets aria-pressed and the pressed look. */
   pressed?: boolean;
@@ -88,9 +100,10 @@ export function DockButton({
       type={type}
       aria-pressed={pressed}
       className={cn(
-        "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+        motion,
+        "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40",
         variant === "primary"
-          ? "bg-teal-700 text-white hover:bg-teal-600 dark:bg-teal-700 dark:text-white dark:hover:bg-teal-600"
+          ? "bg-teal-700 text-white hover:bg-teal-600"
           : pressed
             ? "bg-stone-700 text-white dark:bg-stone-300 dark:text-stone-900"
             : "hover:bg-stone-800 hover:text-white dark:hover:bg-stone-200 dark:hover:text-stone-900",
@@ -101,6 +114,10 @@ export function DockButton({
   );
 }
 
+/**
+ * A live number with its label, as plain text: "Episodes 120". Put a few in
+ * a row with gap-x-5. `good` turns the number teal when something worked.
+ */
 export function StatChip({
   label,
   value,
@@ -115,22 +132,24 @@ export function StatChip({
   return (
     <span
       data-name="pg-stat"
-      className={cn(
-        "inline-flex items-baseline gap-1.5 rounded-full border px-3 py-1 text-xs backdrop-blur",
-        tone === "good"
-          ? "border-teal-700/30 bg-teal-50/90 text-teal-900 dark:border-teal-400/30 dark:bg-teal-950/70 dark:text-teal-100"
-          : "border-stone-200 bg-white/85 text-stone-900 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100",
-        className
-      )}
+      className={cn("inline-flex items-baseline gap-1.5 text-sm", className)}
     >
-      <span className="font-mono text-[11px] tracking-wide text-stone-500 uppercase dark:text-stone-400">
-        {label}
+      <span className="text-stone-500 dark:text-stone-400">{label}</span>
+      <span
+        className={cn(
+          "font-mono font-medium tabular-nums",
+          tone === "good"
+            ? "text-teal-700 dark:text-teal-400"
+            : "text-stone-900 dark:text-stone-100"
+        )}
+      >
+        {value}
       </span>
-      <span className="font-medium tabular-nums">{value}</span>
     </span>
   );
 }
 
+/** A short aside next to or under the stage, set off by a rule, not a box. */
 export function InfoCard({
   title,
   children,
@@ -144,14 +163,103 @@ export function InfoCard({
     <div
       data-name="pg-info"
       className={cn(
-        "rounded-2xl border border-stone-200 bg-white p-5 text-sm leading-relaxed text-stone-600 dark:border-stone-800 dark:bg-stone-900/60 dark:text-stone-300",
+        "border-t border-stone-200 pt-3 text-sm leading-relaxed text-stone-600 dark:border-stone-800 dark:text-stone-300",
         className
       )}
     >
-      <h2 className="mb-2 text-sm font-semibold text-stone-900 dark:text-stone-50">
+      <h2 className="mb-1.5 text-sm font-semibold text-stone-900 dark:text-stone-50">
         {title}
       </h2>
       {children}
+    </div>
+  );
+}
+
+/**
+ * Pick one of a few options, like a lake size or a colour scheme. A radio
+ * group, so arrow keys move between options.
+ */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  hint,
+  hideLabel,
+  className,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string; disabled?: boolean }[];
+  onChange: (value: T) => void;
+  hint?: string;
+  /** Keep the label for screen readers only. */
+  hideLabel?: boolean;
+  className?: string;
+}) {
+  function move(from: number, step: number) {
+    const enabled = options.filter((o) => !o.disabled);
+    const at = enabled.findIndex((o) => o.value === options[from].value);
+    const next = enabled[(at + step + enabled.length) % enabled.length];
+    if (next) onChange(next.value);
+    return next;
+  }
+
+  return (
+    <div role="radiogroup" aria-label={label} className={className}>
+      {!hideLabel && (
+        <div
+          aria-hidden
+          className="mb-1 text-xs font-medium text-stone-500 dark:text-stone-400"
+        >
+          {label}
+        </div>
+      )}
+      <div className="flex rounded-full border border-stone-200 bg-white p-0.5 dark:border-stone-800 dark:bg-stone-900">
+        {options.map((o, i) => {
+          const checked = o.value === value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              tabIndex={checked ? 0 : -1}
+              disabled={o.disabled}
+              onClick={() => onChange(o.value)}
+              onKeyDown={(e) => {
+                const step =
+                  e.key === "ArrowRight" || e.key === "ArrowDown"
+                    ? 1
+                    : e.key === "ArrowLeft" || e.key === "ArrowUp"
+                      ? -1
+                      : 0;
+                if (!step) return;
+                e.preventDefault();
+                const next = move(i, step);
+                const group = e.currentTarget.parentElement;
+                const idx = next ? options.indexOf(next) : -1;
+                const target = group?.children[idx];
+                if (target instanceof HTMLElement) target.focus();
+              }}
+              className={cn(
+                motion,
+                "min-h-8 flex-1 rounded-full px-3 text-xs font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40",
+                checked
+                  ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
+                  : "text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white"
+              )}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+      {hint && (
+        <p className="mt-1 text-xs leading-snug text-stone-500 dark:text-stone-400">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -165,11 +273,13 @@ export function HowItWorks({
   children: ReactNode;
 }) {
   return (
-    <section className="max-w-2xl space-y-3 text-[15px] leading-relaxed text-stone-600 dark:text-stone-300 [&_a]:underline [&_a]:decoration-stone-300 [&_a]:underline-offset-4 hover:[&_a]:text-stone-900 dark:[&_a]:decoration-stone-700 dark:hover:[&_a]:text-stone-100">
-      <h2 className="text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-50">
+    <section className="grid gap-3 border-t border-stone-200 pt-6 sm:grid-cols-[10rem_1fr] sm:gap-8 dark:border-stone-800">
+      <h2 className="text-base font-semibold tracking-tight text-stone-900 dark:text-stone-50">
         {title}
       </h2>
-      {children}
+      <div className="max-w-2xl space-y-3 text-[15px] leading-relaxed text-stone-600 dark:text-stone-300 [&_a]:underline [&_a]:decoration-stone-300 [&_a]:underline-offset-4 hover:[&_a]:text-stone-900 dark:[&_a]:decoration-stone-700 dark:hover:[&_a]:text-stone-100">
+        {children}
+      </div>
     </section>
   );
 }

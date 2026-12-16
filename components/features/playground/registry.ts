@@ -11,11 +11,11 @@ export type Experiment = {
   /** Path segment under /playground. */
   slug: string;
   title: string;
-  /** Short mono line above the title, e.g. "Reinforcement learning · 2021". */
+  /** What it is and when, e.g. "Reinforcement learning · 2021". */
   eyebrow: string;
   /** One sentence for the hub card. */
   blurb: string;
-  /** Which little drawing the hub card shows. */
+  /** No longer drawn anywhere. Kept so open experiment PRs merge cleanly. */
   art: ArtKind;
   /** False until the experiment's page exists on this branch. */
   live: boolean;
@@ -97,4 +97,13 @@ export function neighbours(
     prev: live[(i - 1 + live.length) % live.length],
     next: live[(i + 1) % live.length],
   };
+}
+
+/** "01", "02"… an experiment's place in the hub's list of live ones. */
+export function experimentNumber(
+  slug: string,
+  list: Experiment[] = experiments
+): string | undefined {
+  const i = liveExperiments(list).findIndex((e) => e.slug === slug);
+  return i === -1 ? undefined : String(i + 1).padStart(2, "0");
 }
