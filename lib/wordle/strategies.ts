@@ -32,8 +32,6 @@ export type StrategyId =
 export type StrategyInfo = {
   id: StrategyId;
   name: string;
-  /** Who wrote it: my 2022 repo, or a standard baseline. */
-  origin: "mine" | "baseline";
   /** One plain sentence on how it picks a word. */
   summary: string;
 };
@@ -41,71 +39,61 @@ export type StrategyInfo = {
 export const STRATEGIES: readonly StrategyInfo[] = [
   {
     id: "max-position",
-    name: "Most likely, by position",
-    origin: "mine",
+    name: "Position frequency",
     summary:
       "Picks the possible word whose letters are most common in their spots, like s first or e last.",
   },
   {
     id: "max-set",
-    name: "Most likely, by letter",
-    origin: "mine",
+    name: "Letter frequency",
     summary:
       "Picks the possible word made of the most common letters, wherever they sit.",
   },
   {
     id: "alt-position",
-    name: "Coin flip, by position",
-    origin: "mine",
+    name: "Position frequency, coin flip",
     summary:
-      "Flips a coin each turn: heads plays the most likely word by position, tails a random possible word.",
+      "Flips a coin each turn: heads plays the position frequency pick, tails a random possible word.",
   },
   {
     id: "alt-set",
-    name: "Coin flip, by letter",
-    origin: "mine",
+    name: "Letter frequency, coin flip",
     summary:
-      "Flips a coin each turn: heads plays the most likely word by letter, tails a random possible word.",
+      "Flips a coin each turn: heads plays the letter frequency pick, tails a random possible word.",
   },
   {
     id: "min-position",
-    name: "Least likely, by position",
-    origin: "mine",
+    name: "Position frequency, reversed",
     summary:
       "Picks the possible word whose letters are rarest in their spots. Bad on purpose.",
   },
   {
     id: "min-set",
-    name: "Least likely, by letter",
-    origin: "mine",
+    name: "Letter frequency, reversed",
     summary:
       "Picks the possible word made of the rarest letters. Also bad on purpose.",
   },
   {
     id: "entropy",
     name: "Information gain",
-    origin: "baseline",
     summary:
       "Picks the guess whose colours are hardest to predict, so on average it learns the most.",
   },
   {
     id: "entropy-possible",
     name: "Information gain, possible words only",
-    origin: "baseline",
     summary:
-      "The same as information gain, but it may only guess words that could still be the answer, like my strategies.",
+      "The same as information gain, but it may only guess words that could still be the answer, like the frequency strategies.",
   },
   {
     id: "minimax",
     name: "Minimax",
-    origin: "baseline",
     summary:
       "Picks the guess whose worst-case colours leave the fewest words standing.",
   },
   {
     id: "random",
     name: "Random possible word",
-    origin: "baseline",
     summary: "Picks any word that is still possible, at random.",
   },
 ];

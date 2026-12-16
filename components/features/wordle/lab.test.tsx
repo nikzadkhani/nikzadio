@@ -102,8 +102,6 @@ describe("WordleLab", () => {
     act(() => {
       fireEvent.click(screen.getByRole("radio", { name: /All 12,947 words/ }));
     });
-    expect(
-      screen.getByText(/over all 12,947 words/).textContent
-    ).toBeTruthy();
+    expect(screen.getByText(/over all 12,947 words/).textContent).toBeTruthy();
   });
 });
