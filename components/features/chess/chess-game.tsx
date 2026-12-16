@@ -580,13 +580,13 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
             <div className="flex flex-wrap gap-x-5 gap-y-1">
               <StatChip label="Moves" value={Math.ceil(history.length / 2)} />
               <StatChip
-                label="Model"
+                label="Bot"
                 value={
                   modelStatus === "ready"
-                    ? "On device"
+                    ? "Ready"
                     : modelStatus === "error"
                       ? "Offline"
-                      : "Loading"
+                      : "Waking up"
                 }
                 tone={modelStatus === "ready" ? "good" : "neutral"}
               />

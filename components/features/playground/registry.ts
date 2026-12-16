@@ -67,7 +67,7 @@ export const experiments: Experiment[] = [
     title: "Play me at chess",
     eyebrow: "Imitation learning · 13,979 games",
     blurb:
-      "A bot trained on every chess.com game I've played. It plays the move I would, blunders included.",
+      "Play chess against a bot that learned from my chess.com games and plays the way I do.",
     art: "chess",
     live: true,
   },

@@ -38,7 +38,7 @@ async function expectPiece(c: HTMLElement, s: string, piece: string | null) {
   await waitFor(() => expect(pieceOn(c, s)).toBe(piece));
 }
 async function ready() {
-  await waitFor(() => expect(screen.getByText("On device")).toBeTruthy(), {
+  await waitFor(() => expect(screen.getByText("Ready")).toBeTruthy(), {
     timeout: 4000,
   });
 }
