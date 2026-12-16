@@ -23,6 +23,7 @@ export default function WordlePage() {
   return (
     <ExperienceShell
       slug="wordle"
+      source="https://github.com/nikzadkhani/WordleAnalysis"
       lede={
         <p>
           In 2022 I wrote some Wordle strategies based on how common each letter
@@ -53,15 +54,6 @@ export default function WordlePage() {
             {bench.bankCount.toLocaleString()} allowed words and sees the same
             colours Wordle would show. Games keep going past six guesses, so
             every strategy gets a count.
-          </p>
-          <p>
-            <a
-              href="https://github.com/nikzadkhani/WordleAnalysis"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              The 2022 code on GitHub
-            </a>
           </p>
         </HowItWorks>
       }
