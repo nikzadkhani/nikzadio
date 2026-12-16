@@ -66,9 +66,31 @@ describe("FrozenLakePlayground", () => {
           vi.advanceTimersByTime(16);
         });
       }
-      expect(screen.getByText(/Learned it in [\d,]+ episodes/)).toBeDefined();
+      expect(
+        screen.getByText(
+          /Learned it in [\d,]+ episodes\. Its route takes 14 moves, the fewest possible\./
+        )
+      ).toBeDefined();
       expect(screen.getByRole("button", { name: "Train" })).toBeDefined();
       expect(screen.getByText("100%")).toBeDefined();
+      expect(screen.getByText("14 moves")).toBeDefined();
+      expect(screen.getByTestId("route").getAttribute("data-reaches")).toBe(
+        "true"
+      );
+
+      // Focusing or hovering a square on the route shows what each move is worth, and
+      // the move its arrow takes is worth the most.
+      const start = screen.getByLabelText("Start");
+      fireEvent.focus(start);
+      expect(screen.getByText(/what each move is worth/)).toBeDefined();
+      const values = [0, 1, 2, 3].map((a) => {
+        const text = screen.getByTestId(`move-${a}`).textContent ?? "";
+        return text.includes("untried") ? -1 : Number(text.split(" ")[1]);
+      });
+      // From the start, right and down both lie on shortest routes.
+      expect(Math.max(values[1], values[2])).toBe(Math.max(...values));
+      fireEvent.blur(start);
+      expect(screen.getByText(/traces the shortest safe route/)).toBeDefined();
     });
 
     it("moves one square at a time in step-by-step mode", () => {

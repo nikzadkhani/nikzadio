@@ -26,7 +26,8 @@ export default function FrozenLakePage() {
           In 2021 I wrote a Q-learning agent for Gym&apos;s Frozen Lake. This is
           that agent, running in your browser. Draw holes on the ice, press
           Train, and watch it learn its way from the start to the flag. The
-          arrows show what it would do on each square right now.
+          arrows show what it would do on each square right now, and the line
+          shows the route they trace from the start.
         </p>
       </div>
 

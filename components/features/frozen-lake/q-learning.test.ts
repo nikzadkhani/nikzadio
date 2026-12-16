@@ -8,10 +8,13 @@ import {
   emptyLake,
   goalReachable,
   greedyPolicy,
+  greedyRoute,
   lakeFromRows,
   mulberry32,
   randomLake,
   runEpisode,
+  shortestPath,
+  stateValue,
   successChance,
   type Variant,
 } from "./q-learning";
@@ -111,5 +114,56 @@ describe("Q-learning agent", () => {
     for (let i = 0; i < 2000; i++) runEpisode(env2, adapted, rand);
     const chance = successChance(env2, greedyPolicy(adapted.q, env2.states));
     expect(chance).toBe(1);
+  });
+});
+
+describe("Explaining the learned route", () => {
+  it("counts the fewest moves to the goal", () => {
+    expect(shortestPath(buildEnv(lakeFromRows(CLASSIC_4)))).toBe(6);
+    expect(shortestPath(buildEnv(lakeFromRows(CLASSIC_8)))).toBe(14);
+    const walled = lakeFromRows(CLASSIC_4);
+    walled.cells[1] = "H";
+    walled.cells[4] = "H";
+    expect(shortestPath(buildEnv(walled))).toBeNull();
+  });
+
+  it("ends a route that runs into a wall as a loop", () => {
+    const env = buildEnv(lakeFromRows(CLASSIC_8));
+    const agent = createAgent(env, "fixed");
+    // All values tie, so every arrow points left, into the wall.
+    const route = greedyRoute(env, greedyPolicy(agent.q, env.states));
+    expect(route).toEqual({ cells: [0], end: "loop" });
+  });
+
+  it("follows a shortest route once mastered, worth more each step", () => {
+    const env = buildEnv(lakeFromRows(CLASSIC_8));
+    const agent = createAgent(env, "fixed");
+    const rand = mulberry32(3);
+    for (let ep = 0; ep < 3000; ep++) {
+      runEpisode(env, agent, rand);
+      const route = greedyRoute(env, greedyPolicy(agent.q, env.states));
+      if (route.end === "goal" && route.cells.length - 1 === 14) break;
+    }
+    const route = greedyRoute(env, greedyPolicy(agent.q, env.states));
+    expect(route.end).toBe("goal");
+    expect(route.cells.length - 1).toBe(14);
+    const values = route.cells.slice(0, -1).map((s) => stateValue(agent.q, s));
+    for (let i = 1; i < values.length; i++) {
+      expect(values[i]).toBeGreaterThan(values[i - 1]);
+    }
+  });
+
+  it("counts tries per move and forgets them for redrawn squares", () => {
+    const lake = lakeFromRows(CLASSIC_4);
+    const env = buildEnv(lake);
+    const agent = createAgent(env, "fixed");
+    runEpisode(env, agent, mulberry32(1));
+    const total = agent.tries.reduce((a, b) => a + b, 0);
+    expect(total).toBe(agent.lastTrail.length - 1);
+    const cells = [...lake.cells];
+    cells[5] = "F";
+    const env2 = buildEnv({ ...lake, cells });
+    const next = adaptAgent(agent, env, env2);
+    expect(Array.from(next.tries.slice(20, 24))).toEqual([0, 0, 0, 0]);
   });
 });

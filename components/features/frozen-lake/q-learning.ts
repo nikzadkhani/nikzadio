@@ -233,6 +233,8 @@ export interface Agent {
   variant: Variant;
   q: Float64Array;
   visits: Uint32Array;
+  /** How many times each move (state * 4 + action) has been tried. */
+  tries: Uint32Array;
   /** Where the agent is in the episode under way. */
   state: number;
   t: number;
@@ -257,6 +259,7 @@ export function createAgent(env: Env, variant: Variant): Agent {
     variant,
     q,
     visits: new Uint32Array(env.states),
+    tries: new Uint32Array(env.states * 4),
     state: env.start,
     t: 0,
     trail: [env.start],
@@ -277,13 +280,16 @@ export function createAgent(env: Env, variant: Variant): Agent {
 export function adaptAgent(agent: Agent, oldEnv: Env, env: Env): Agent {
   const init = HYPERPARAMS[agent.variant].initialQ;
   const q = agent.q.slice();
+  const tries = agent.tries.slice();
   for (let s = 0; s < env.states; s++) {
+    if (oldEnv.terminal[s] !== env.terminal[s]) tries.fill(0, s * 4, s * 4 + 4);
     if (oldEnv.terminal[s] && !env.terminal[s]) q.fill(init, s * 4, s * 4 + 4);
     if (env.terminal[s]) q.fill(0, s * 4, s * 4 + 4);
   }
   return {
     ...agent,
     q,
+    tries,
     state: env.start,
     t: 0,
     trail: [env.start],
@@ -335,6 +341,7 @@ export function step(env: Env, agent: Agent, rand: Rand): boolean {
   agent.q[i] =
     (1 - hp.alpha) * agent.q[i] + hp.alpha * (reward + hp.gamma * future);
   agent.visits[s]++;
+  agent.tries[i]++;
   agent.state = s2;
   agent.t++;
   agent.trail.push(s2);
@@ -363,4 +370,62 @@ export function runEpisode(env: Env, agent: Agent, rand: Rand): boolean {
     // keep moving
   }
   return agent.lastWon;
+}
+
+/** The square an action aims for, ignoring slips. */
+export function intendedMove(env: Env, s: number, a: number): number {
+  const options = env.next[s][a];
+  return options[options.length === 1 ? 0 : 1];
+}
+
+/** What the agent thinks a square is worth: its best learned move value. */
+export function stateValue(q: Float64Array, s: number): number {
+  const o = s * 4;
+  return Math.max(q[o], q[o + 1], q[o + 2], q[o + 3]);
+}
+
+export interface Route {
+  /** Squares from the start, following the arrows. */
+  cells: number[];
+  /** Where following the arrows ends up. */
+  end: "goal" | "hole" | "loop";
+}
+
+/**
+ * Follow the arrows from the start, as if the ice were solid, until the route
+ * reaches the goal, falls in a hole or comes back to a square it has seen.
+ */
+export function greedyRoute(env: Env, policy: Int32Array): Route {
+  const cells = [env.start];
+  const seen = new Set(cells);
+  let s = env.start;
+  for (;;) {
+    const s2 = intendedMove(env, s, policy[s]);
+    if (seen.has(s2)) return { cells, end: "loop" };
+    cells.push(s2);
+    seen.add(s2);
+    if (s2 === env.goal) return { cells, end: "goal" };
+    if (env.terminal[s2]) return { cells, end: "hole" };
+    s = s2;
+  }
+}
+
+/** Fewest moves from start to goal on solid ice, or null if there is no way. */
+export function shortestPath(env: Env): number | null {
+  const dist = new Int32Array(env.states).fill(-1);
+  dist[env.start] = 0;
+  const queue = [env.start];
+  for (let i = 0; i < queue.length; i++) {
+    const s = queue[i];
+    if (s === env.goal) return dist[s];
+    if (env.terminal[s]) continue;
+    for (let a = 0; a < 4; a++) {
+      const s2 = intendedMove(env, s, a);
+      if (dist[s2] === -1) {
+        dist[s2] = dist[s] + 1;
+        queue.push(s2);
+      }
+    }
+  }
+  return null;
 }

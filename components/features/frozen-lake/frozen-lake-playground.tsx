@@ -14,9 +14,12 @@ import {
   emptyLake,
   goalReachable,
   greedyPolicy,
+  greedyRoute,
   lakeFromRows,
   randomLake,
   runEpisode,
+  shortestPath,
+  stateValue,
   step,
   successChance,
   type Agent,
@@ -37,8 +40,20 @@ type Speed = keyof typeof SPEEDS;
 
 /** Stop on its own after this many episodes without mastering the lake. */
 const EPISODE_CAP = 2000;
-/** Mastered once the greedy policy wins at least this share of the best odds. */
+/** On slippery ice, mastered once the arrows win this share of the best odds. */
 const MASTERY = 0.9;
+
+/**
+ * Solid ice is mastered once the arrows trace a shortest route to the flag.
+ * Slippery ice is mastered once following them wins nearly as often as
+ * anything could.
+ */
+function mastered(sim: Sim, policy: Int32Array) {
+  if (sim.lake.slippery)
+    return sim.best > 0 && sim.chance >= MASTERY * sim.best;
+  const route = greedyRoute(sim.env, policy);
+  return route.end === "goal" && route.cells.length - 1 === sim.fewest;
+}
 
 interface Sim {
   lake: Lake;
@@ -47,6 +62,8 @@ interface Sim {
   best: number;
   reachable: boolean;
   chance: number;
+  /** Fewest moves from start to goal, ignoring slips. */
+  fewest: number | null;
   masteredAt: number | null;
 }
 
@@ -70,6 +87,7 @@ function makeSim(lake: Lake, variant: Variant, agent?: Agent, oldEnv?: Env) {
     best: reachable ? successChance(env) : 0,
     reachable,
     chance: successChance(env, greedyPolicy(next.q, env.states)),
+    fewest: shortestPath(env),
     masteredAt: null,
   } satisfies Sim;
 }
@@ -123,11 +141,9 @@ export function FrozenLakePlayground() {
       }
       if (n > 0 && now - lastEval > 200) {
         lastEval = now;
-        sim.chance = successChance(
-          sim.env,
-          greedyPolicy(sim.agent.q, sim.env.states)
-        );
-        if (sim.best > 0 && sim.chance >= MASTERY * sim.best) {
+        const policy = greedyPolicy(sim.agent.q, sim.env.states);
+        sim.chance = successChance(sim.env, policy);
+        if (mastered(sim, policy)) {
           sim.masteredAt = sim.agent.episodes;
           setStopReason("mastered");
           setRunning(false);
@@ -179,10 +195,14 @@ export function FrozenLakePlayground() {
     paintRef.current = { to, last: idx };
     setCell(idx, to);
   };
+  const [inspectIdx, setInspectIdx] = useState<number | null>(null);
   const onPointerMove = (e: React.PointerEvent) => {
     const paint = paintRef.current;
-    if (!paint) return;
     const idx = cellAt(e.clientX, e.clientY);
+    if (!paint) {
+      if (e.pointerType === "mouse") setInspectIdx(idx);
+      return;
+    }
     if (idx === null || idx === paint.last) return;
     paint.last = idx;
     setCell(idx, paint.to);
@@ -217,6 +237,7 @@ export function FrozenLakePlayground() {
 
   const changeSize = (n: number) => {
     setFocusIdx(1);
+    setInspectIdx(null);
     replaceSim(makeSim(lakeForSize(n), variant));
   };
   const changeVariant = (v: Variant) => {
@@ -253,25 +274,60 @@ export function FrozenLakePlayground() {
   );
   const stepping = running && speed === "steps";
   const trail = stepping ? agent.trail : agent.lastTrail;
-  const trailSet = new Set(trail);
+  const trailSet = new Set(stepping ? trail : []);
   const agentAt = stepping
     ? agent.state
     : trail.length
       ? trail[trail.length - 1]
       : env.start;
-  const maxVisits = Math.max(1, ...Array.from(agent.visits));
+  const fewest = sim.fewest;
+  const started = agent.episodes > 0 || agent.t > 0;
+  const route = started ? greedyRoute(env, policy) : null;
+  const routeMoves =
+    route && route.end === "goal" ? route.cells.length - 1 : null;
+
+  // Once it has found the flag, shade each square by what the agent thinks
+  // it is worth, so the slope down to the flag shows. Before that, a faint
+  // tint marks where it has explored.
+  const shade = new Float64Array(env.states);
+  if (agent.firstWin !== null) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let s = 0; s < env.states; s++) {
+      if (env.terminal[s] || !agent.visits[s]) continue;
+      const v = stateValue(agent.q, s);
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+    for (let s = 0; s < env.states; s++) {
+      if (env.terminal[s] || !agent.visits[s]) continue;
+      const t = hi > lo ? (stateValue(agent.q, s) - lo) / (hi - lo) : 1;
+      shade[s] = 0.08 + 0.62 * t;
+    }
+  } else {
+    for (let s = 0; s < env.states; s++) {
+      if (agent.visits[s]) shade[s] = 0.12;
+    }
+  }
   const winRate = agent.recent.length
     ? agent.recent.reduce((a, b) => a + b, 0) / agent.recent.length
     : 0;
   const hp = HYPERPARAMS[variant];
   const canSlip = size <= MAX_SLIPPERY_SIZE;
-  const started = agent.episodes > 0 || agent.t > 0;
+  const shrink = Math.round((1 - hp.gamma) * 100);
 
   let status: string;
   if (!reachable) status = "No way from start to goal. Erase a hole.";
-  else if (stopReason === "mastered")
-    status = `Learned it in ${sim.masteredAt?.toLocaleString()} episodes. Draw more holes and train again.`;
-  else if (stopReason === "cap")
+  else if (stopReason === "mastered") {
+    const learned = `Learned it in ${sim.masteredAt?.toLocaleString()} episodes.`;
+    if (lake.slippery)
+      status = `${learned} Following the arrows wins ${pct(chance)} of the time, and the best possible is ${pct(best)}.`;
+    else if (routeMoves !== null && routeMoves === fewest)
+      status = `${learned} Its route takes ${routeMoves} moves, the fewest possible.`;
+    else if (routeMoves !== null)
+      status = `${learned} Its route takes ${routeMoves} moves; the fewest possible is ${fewest}.`;
+    else status = learned;
+  } else if (stopReason === "cap")
     status =
       agent.wins === 0
         ? `Still no win after ${EPISODE_CAP.toLocaleString()} episodes.`
@@ -285,96 +341,103 @@ export function FrozenLakePlayground() {
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         {/* Lake */}
         <div className="w-full sm:max-w-[440px]">
-          <div
-            role="grid"
-            aria-label={`Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`}
-            className="grid touch-none gap-[2px] rounded-xl border border-stone-200 bg-stone-200 p-[2px] select-none dark:border-stone-800 dark:bg-stone-800"
-            style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={endPaint}
-            onPointerCancel={endPaint}
-            onPointerLeave={endPaint}
-          >
-            {lake.cells.map((cell, idx) => {
-              const visited = agent.visits[idx] > 0;
-              const tint = visited
-                ? 0.15 +
-                  0.5 * (Math.log1p(agent.visits[idx]) / Math.log1p(maxVisits))
-                : 0;
-              const onTrail = trailSet.has(idx) && cell !== "H";
-              const label =
-                cell === "S"
-                  ? "Start"
-                  : cell === "G"
-                    ? "Goal"
-                    : cell === "H"
-                      ? "Hole"
-                      : visited
-                        ? `Ice, agent goes ${ACTIONS[policy[idx]]}`
-                        : "Ice";
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  role="gridcell"
-                  data-cell={idx}
-                  ref={(el) => {
-                    cellRefs.current[idx] = el;
-                  }}
-                  tabIndex={idx === focusIdx ? 0 : -1}
-                  aria-label={label}
-                  onKeyDown={(e) => onCellKey(e, idx)}
-                  onFocus={() => setFocusIdx(idx)}
-                  className={cn(
-                    "relative flex aspect-square items-center justify-center overflow-hidden rounded-[3px] text-[10px] font-bold focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-orange-500",
-                    cell === "H"
-                      ? "cursor-pointer bg-stone-900 dark:bg-black"
-                      : cell === "G"
-                        ? "bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
-                        : cell === "S"
-                          ? "bg-sky-200 text-sky-900 dark:bg-sky-900 dark:text-sky-100"
-                          : "cursor-pointer bg-sky-50 dark:bg-sky-950/60"
-                  )}
-                >
-                  {cell === "F" && visited && (
-                    <span
-                      aria-hidden
-                      className="absolute inset-0 bg-sky-300 dark:bg-sky-700"
-                      style={{ opacity: tint }}
-                    />
-                  )}
-                  {cell === "H" && (
-                    <span
-                      aria-hidden
-                      className="h-3/5 w-3/5 rounded-full bg-gradient-to-br from-stone-700 to-stone-950 dark:from-stone-800 dark:to-black"
-                    />
-                  )}
-                  {cell === "S" && <span aria-hidden>S</span>}
-                  {cell === "G" && <FlagIcon />}
-                  {cell === "F" && visited && (
-                    <ArrowIcon action={policy[idx]} />
-                  )}
-                  {onTrail && idx !== agentAt && (
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "absolute h-[18%] w-[18%] rounded-full",
-                        stepping || !agent.lastWon
-                          ? "bg-orange-400/80"
-                          : "bg-emerald-500/80"
-                      )}
-                    />
-                  )}
-                  {idx === agentAt && (agent.episodes > 0 || stepping) && (
-                    <span
-                      aria-hidden
-                      className="absolute h-1/2 w-1/2 rounded-full bg-orange-500 shadow ring-2 ring-white dark:ring-stone-900"
-                    />
-                  )}
-                </button>
-              );
-            })}
+          <div className="relative">
+            <div
+              role="grid"
+              aria-label={`Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`}
+              className="grid touch-none gap-[2px] rounded-xl border border-stone-200 bg-stone-200 p-[2px] select-none dark:border-stone-800 dark:bg-stone-800"
+              style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endPaint}
+              onPointerCancel={endPaint}
+              onPointerLeave={() => {
+                endPaint();
+                setInspectIdx(null);
+              }}
+            >
+              {lake.cells.map((cell, idx) => {
+                const visited = agent.visits[idx] > 0;
+                const onTrail = trailSet.has(idx) && cell !== "H";
+                const label =
+                  cell === "S"
+                    ? "Start"
+                    : cell === "G"
+                      ? "Goal"
+                      : cell === "H"
+                        ? "Hole"
+                        : visited
+                          ? `Ice, agent goes ${ACTIONS[policy[idx]]}`
+                          : "Ice";
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    role="gridcell"
+                    data-cell={idx}
+                    ref={(el) => {
+                      cellRefs.current[idx] = el;
+                    }}
+                    tabIndex={idx === focusIdx ? 0 : -1}
+                    aria-label={label}
+                    onKeyDown={(e) => onCellKey(e, idx)}
+                    onFocus={() => {
+                      setFocusIdx(idx);
+                      setInspectIdx(idx);
+                    }}
+                    onBlur={() => setInspectIdx(null)}
+                    className={cn(
+                      "relative flex aspect-square items-center justify-center overflow-hidden rounded-[3px] text-[10px] font-bold focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-orange-500",
+                      cell === "H"
+                        ? "cursor-pointer bg-stone-900 dark:bg-black"
+                        : cell === "G"
+                          ? "bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
+                          : cell === "S"
+                            ? "bg-sky-200 text-sky-900 dark:bg-sky-900 dark:text-sky-100"
+                            : "cursor-pointer bg-sky-50 dark:bg-sky-950/60"
+                    )}
+                  >
+                    {cell === "F" && visited && (
+                      <span
+                        aria-hidden
+                        className="absolute inset-0 bg-sky-400 transition-opacity duration-300 dark:bg-sky-500"
+                        style={{ opacity: shade[idx] }}
+                      />
+                    )}
+                    {cell === "H" && (
+                      <span
+                        aria-hidden
+                        className="h-3/5 w-3/5 rounded-full bg-gradient-to-br from-stone-700 to-stone-950 dark:from-stone-800 dark:to-black"
+                      />
+                    )}
+                    {cell === "S" && <span aria-hidden>S</span>}
+                    {cell === "G" && <FlagIcon />}
+                    {cell === "F" && visited && (
+                      <ArrowIcon action={policy[idx]} />
+                    )}
+                    {onTrail && idx !== agentAt && (
+                      <span
+                        aria-hidden
+                        className="absolute h-[18%] w-[18%] rounded-full bg-orange-400/80"
+                      />
+                    )}
+                    {idx === agentAt && (agent.episodes > 0 || stepping) && (
+                      <span
+                        aria-hidden
+                        className="absolute h-1/2 w-1/2 rounded-full bg-orange-500 shadow ring-2 ring-white dark:ring-stone-900"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {route && route.cells.length > 1 && (
+              <RouteLine
+                size={size}
+                cells={route.cells}
+                reaches={route.end === "goal"}
+              />
+            )}
           </div>
           <p
             className="mt-2 min-h-[1.25rem] text-sm text-stone-600 dark:text-stone-400"
@@ -382,6 +445,14 @@ export function FrozenLakePlayground() {
           >
             {status}
           </p>
+          <MoveValues
+            idx={inspectIdx}
+            size={size}
+            lake={lake}
+            agent={agent}
+            best={policy}
+            shrink={shrink}
+          />
         </div>
 
         {/* Controls */}
@@ -477,8 +548,19 @@ export function FrozenLakePlayground() {
           value={agent.recent.length ? pct(winRate) : "–"}
         />
         <Stat
-          label="First win"
-          value={agent.firstWin ? `#${agent.firstWin.toLocaleString()}` : "–"}
+          label="Its route"
+          value={
+            !started
+              ? "–"
+              : routeMoves !== null
+                ? `${routeMoves} moves`
+                : "None yet"
+          }
+          note={
+            reachable && fewest !== null
+              ? `fewest possible ${fewest}`
+              : undefined
+          }
         />
         <Stat
           label="Odds now"
@@ -597,5 +679,117 @@ function FlagIcon() {
       />
       <path d="M4.5 2.5h7l-2 2.75 2 2.75h-7z" fill="currentColor" />
     </svg>
+  );
+}
+
+/** The route the arrows trace from the start, drawn over the lake. */
+function RouteLine({
+  size,
+  cells,
+  reaches,
+}: {
+  size: number;
+  cells: number[];
+  reaches: boolean;
+}) {
+  const points = cells
+    .map((s) => `${(s % size) + 0.5},${Math.floor(s / size) + 0.5}`)
+    .join(" ");
+  return (
+    <svg
+      aria-hidden
+      data-testid="route"
+      data-reaches={reaches}
+      viewBox={`0 0 ${size} ${size}`}
+      className="pointer-events-none absolute inset-[2px] h-[calc(100%-4px)] w-[calc(100%-4px)]"
+    >
+      <polyline
+        points={points}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={0.16}
+        strokeDasharray={reaches ? undefined : "0.2 0.25"}
+        className={
+          reaches
+            ? "stroke-emerald-500/70 dark:stroke-emerald-400/70"
+            : "stroke-orange-500/60"
+        }
+      />
+    </svg>
+  );
+}
+
+const ARROW_GLYPHS = ["←", "↓", "→", "↑"];
+
+/**
+ * What the agent has learned about one square: the value of each move. With
+ * no square picked, a short note on how to read the lake.
+ */
+function MoveValues({
+  idx,
+  size,
+  lake,
+  agent,
+  best,
+  shrink,
+}: {
+  idx: number | null;
+  size: number;
+  lake: Lake;
+  agent: Agent;
+  best: Int32Array;
+  shrink: number;
+}) {
+  const cell = idx === null ? null : lake.cells[idx];
+  const show =
+    idx !== null && (cell === "F" || cell === "S") && agent.visits[idx] > 0;
+  return (
+    <div
+      className="mt-3 min-h-[4.5rem] rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] leading-snug text-stone-600 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-400"
+      aria-live="polite"
+    >
+      {show ? (
+        <>
+          <div className="text-[11px] text-stone-500">
+            Row {Math.floor(idx / size) + 1}, column {(idx % size) + 1}: what
+            each move is worth
+          </div>
+          <div className="mt-1 grid grid-cols-4 gap-2 font-mono tabular-nums">
+            {ARROW_GLYPHS.map((glyph, a) => {
+              const tried = agent.tries[idx * 4 + a] > 0;
+              const chosen = best[idx] === a;
+              return (
+                <div
+                  key={a}
+                  data-testid={`move-${a}`}
+                  className={cn(
+                    "rounded-md px-1.5 py-0.5",
+                    chosen
+                      ? "bg-emerald-100 font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+                      : ""
+                  )}
+                >
+                  {glyph} {tried ? agent.q[idx * 4 + a].toFixed(2) : "untried"}
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-1 text-[11px] text-stone-500">
+            The arrow takes the highest.
+            {agent.variant === "fixed" &&
+              " Untried moves start at 1, so it tries each one."}
+          </div>
+        </>
+      ) : (
+        <p>
+          Reaching the flag is worth 1, and each extra move cuts that by{" "}
+          {shrink}%, so squares nearer the flag are worth more and show a deeper
+          blue. Every arrow points to the move worth the most, so following them
+          from S traces the {lake.slippery ? "safest" : "shortest safe"} route:
+          the green line. Hover a square to see its numbers.
+        </p>
+      )}
+    </div>
   );
 }
