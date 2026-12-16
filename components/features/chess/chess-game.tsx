@@ -667,7 +667,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                   id="typed-move"
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
-                  placeholder="e4, Nf3, O-O"
+                  placeholder={player === "w" ? "e4, Nf3, O-O" : "e5, Nf6, O-O"}
                   autoComplete="off"
                   autoCapitalize="off"
                   spellCheck={false}
