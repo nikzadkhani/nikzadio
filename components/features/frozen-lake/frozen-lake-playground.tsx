@@ -428,7 +428,7 @@ export function FrozenLakePlayground() {
             <div
               role="grid"
               aria-label={`Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`}
-              className="grid touch-none gap-[2px] rounded-lg border border-stone-300 bg-stone-300 p-[2px] select-none dark:border-stone-700 dark:bg-stone-800"
+              className="grid touch-none gap-px rounded-lg border border-[#d8e2ea] bg-[#c6dfec] p-1.5 shadow-[inset_0_0_0_6px_#f7fafc] select-none sm:p-2 sm:shadow-[inset_0_0_0_8px_#f7fafc] dark:border-[#33414c] dark:bg-[#132634] dark:shadow-[inset_0_0_0_6px_#28333c] sm:dark:shadow-[inset_0_0_0_8px_#28333c]"
               style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
@@ -472,14 +472,15 @@ export function FrozenLakePlayground() {
                     className={cn(
                       "relative flex aspect-square items-center justify-center overflow-hidden rounded-[3px] text-[10px] font-bold focus-visible:z-10",
                       cell === "H"
-                        ? "cursor-pointer bg-stone-900 dark:bg-black"
+                        ? "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
                         : cell === "G"
-                          ? "bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
+                          ? "bg-[#f7fafc] text-emerald-700 dark:bg-[#28333c] dark:text-emerald-300"
                           : cell === "S"
-                            ? "bg-sky-200 text-sky-900 dark:bg-sky-900 dark:text-sky-100"
-                            : "cursor-pointer bg-sky-50 dark:bg-sky-950/60"
+                            ? "bg-[#f7fafc] text-sky-900 dark:bg-[#28333c] dark:text-sky-100"
+                            : "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
                     )}
                   >
+                    {cell === "F" && <IceCracks idx={idx} />}
                     {cell === "F" && visited && (
                       <span
                         aria-hidden
@@ -487,12 +488,7 @@ export function FrozenLakePlayground() {
                         style={{ opacity: shade[idx] }}
                       />
                     )}
-                    {cell === "H" && (
-                      <span
-                        aria-hidden
-                        className="h-3/5 w-3/5 rounded-full bg-gradient-to-br from-stone-700 to-stone-950 dark:from-stone-800 dark:to-black"
-                      />
-                    )}
+                    {cell === "H" && <OpenWater idx={idx} />}
                     {cell === "S" && <span aria-hidden>S</span>}
                     {cell === "G" && <FlagIcon />}
                     {cell === "F" && visited && (
@@ -649,6 +645,75 @@ function FlagIcon() {
   );
 }
 
+/** A stable small number per square, so each square keeps its own look. */
+function variantOf(idx: number, count: number) {
+  return (Math.imul(idx + 1, 2654435761) >>> 0) % count;
+}
+
+/** Hairline cracks in the ice. Some squares are left clear. */
+const CRACKS = [
+  "M0 5.5 4.5 7l2.5-1.5 3 1.8L16 6",
+  "M9 0 8 4.2l2.4 2.6-1 3.4L11 16M8 4.2 4 3",
+  "M0 12.5 5 10l3.2 1.1L13 8.5l3 .5",
+  "M3 0l1.6 5.3L3 9.5M4.6 5.3 9 6.2",
+  "",
+  "",
+];
+
+function IceCracks({ idx }: { idx: number }) {
+  const d = CRACKS[variantOf(idx, CRACKS.length)];
+  if (!d) return null;
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      preserveAspectRatio="none"
+      className="absolute inset-0 h-full w-full"
+    >
+      <path
+        d={d}
+        fill="none"
+        strokeWidth="0.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-white/90 dark:stroke-[#3f6176]"
+      />
+    </svg>
+  );
+}
+
+/** Uneven patches of open water where the ice has broken through. */
+const WATER = [
+  "M3.2 6.1C3.9 3.6 6.8 2.4 9.4 2.9c2.7.5 4.3 2.6 3.9 5.2-.3 2.2-1.4 4.6-4 5.1-2.4.5-5.4-.2-6.1-2.4-.4-1.4-.4-3.4 0-4.7z",
+  "M2.8 8.4c-.3-2.6 1.6-5 4.2-5.4 1.9-.3 3.2.6 4.6.4 1.6-.2 2.2 1.6 1.9 3.2-.2 1.3.7 2.4.3 3.8-.6 2.3-3 3.3-5.3 3.2-2.8-.1-5.4-2.3-5.7-5.2z",
+  "M4 4.6c1.6-1.7 4.6-1.9 6.6-.9 1.9 1 3 3.2 2.6 5.3-.4 2.3-2.4 4.2-4.8 4.3-2.3.1-4.7-1-5.4-3.2-.6-1.8-.3-4.1 1-5.5z",
+];
+
+function OpenWater({ idx }: { idx: number }) {
+  const d = WATER[variantOf(idx, WATER.length)];
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      className="absolute inset-0 h-full w-full"
+    >
+      <path
+        d={d}
+        strokeWidth="1.1"
+        strokeLinejoin="round"
+        className="fill-[#1f4e6e] stroke-[#f4fafd] dark:fill-[#06121b] dark:stroke-[#4a6e86]"
+      />
+      <path
+        d="M6.2 9.6q1.8-1 3.6 0"
+        fill="none"
+        strokeWidth="0.5"
+        strokeLinecap="round"
+        className="stroke-[#4c80a3] dark:stroke-[#1d3a50]"
+      />
+    </svg>
+  );
+}
+
 /** The route the arrows trace from the start, drawn over the lake. */
 function RouteLine({
   size,
@@ -668,7 +733,7 @@ function RouteLine({
       data-testid="route"
       data-reaches={reaches}
       viewBox={`0 0 ${size} ${size}`}
-      className="pointer-events-none absolute inset-[2px] h-[calc(100%-4px)] w-[calc(100%-4px)]"
+      className="pointer-events-none absolute inset-[7px] h-[calc(100%-14px)] w-[calc(100%-14px)] sm:inset-[9px] sm:h-[calc(100%-18px)] sm:w-[calc(100%-18px)]"
     >
       <polyline
         points={points}
