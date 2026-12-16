@@ -839,22 +839,26 @@ export function FrozenLakePlayground() {
       </div>
 
       <aside className="space-y-4">
-        <InfoCard title={lake.slippery ? "Why these arrows" : "Why this route"}>
-          <WhyItWorks
-            slippery={lake.slippery}
-            variant={variant}
-            shrink={shrink}
-            fewest={fewest}
-            tripMoves={tripMoves}
-          />
-          <MoveValues
-            idx={inspectIdx}
-            size={size}
-            lake={lake}
-            agent={agent}
-            best={policy}
-          />
-        </InfoCard>
+        {!playing && (
+          <InfoCard
+            title={lake.slippery ? "Why these arrows" : "Why this route"}
+          >
+            <WhyItWorks
+              slippery={lake.slippery}
+              variant={variant}
+              shrink={shrink}
+              fewest={fewest}
+              tripMoves={tripMoves}
+            />
+            <MoveValues
+              idx={inspectIdx}
+              size={size}
+              lake={lake}
+              agent={agent}
+              best={policy}
+            />
+          </InfoCard>
+        )}
 
         <InfoCard title="The lake">
           <div className="space-y-4">
@@ -1031,7 +1035,7 @@ function Penguin({
           transform={slid ? `rotate(${LEAN[went]} 16 29)` : undefined}
           clipPath={swim ? `url(#${clip})` : undefined}
         >
-          <g transform={swim ? "translate(0 8)" : undefined}>
+          <g transform={swim ? "translate(0 5)" : undefined}>
             <ellipse
               cx="12"
               cy="29"
