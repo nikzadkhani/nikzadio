@@ -5,7 +5,7 @@ import { ExperienceShell, HowItWorks } from "@/features/playground";
 export const metadata: Metadata = {
   title: "Aquarium",
   description:
-    "My 2021 OpenGL fish tank next to a reef, a kelp forest and a deep sea. Drag the divider to compare them and tap the water to feed the fish.",
+    "A 3D fish tank with a reef, a kelp forest and a deep sea, built from spheres, cones and a matrix stack. Tap the water to feed the fish.",
   alternates: { canonical: "/playground/aquarium" },
 };
 
@@ -16,10 +16,9 @@ export default function AquariumPage() {
       source="https://github.com/nikzadkhani/Fish-Tank"
       lede={
         <p>
-          In 2021 I built a fish tank in Java and OpenGL to learn matrix math.
-          Here it is next to three new tanks built the same way: a reef, a kelp
-          forest and a deep sea. Pick one, drag the divider to compare, and tap
-          the water to feed the fish.
+          A 3D fish tank built from spheres, cones and a matrix stack. Pick a
+          reef, a kelp forest or a deep sea, then tap the water to feed the
+          fish.
         </p>
       }
       notes={
@@ -32,9 +31,9 @@ export default function AquariumPage() {
             segments, each bent a little from the one below.
           </p>
           <p>
-            The left side of the divider draws every animal as the 2021 fish.
-            The right side gives each species its own shape and its own way of
-            moving, listed under the tank.
+            Each species has its own shape and its own way of moving, listed
+            under the tank. Press Original to draw every animal as the same
+            plain fish in a bare tank.
           </p>
         </HowItWorks>
       }

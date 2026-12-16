@@ -32,12 +32,12 @@ describe("Aquarium", () => {
     expect(screen.getByRole("button", { name: "Feed" })).toBeTruthy();
     expect(
       screen
-        .getByRole("button", { name: "Compare" })
+        .getByRole("button", { name: "Original" })
         .getAttribute("aria-pressed")
-    ).toBe("true");
+    ).toBe("false");
   });
 
-  it("runs the real loop on a stand-in GPU, moves the divider from the keyboard and frees the context on unmount", async () => {
+  it("runs the real loop on a stand-in GPU and frees the context on unmount", async () => {
     const { gl, log } = fakeGL();
     const lose = vi.fn();
     (gl as unknown as Record<string, unknown>).getExtension = (n: string) =>
@@ -51,42 +51,29 @@ describe("Aquarium", () => {
     expect(log.draws).toBeGreaterThan(0);
     expect(log.badMatrix).toBe(0);
 
-    const slider = screen.getByRole("slider");
-    expect(slider.getAttribute("aria-valuenow")).toBe("50");
-    fireEvent.keyDown(slider, { key: "ArrowRight" });
-    expect(Number(slider.getAttribute("aria-valuenow"))).toBeGreaterThan(50);
-    fireEvent.keyDown(slider, { key: "End" });
-    expect(Number(slider.getAttribute("aria-valuenow"))).toBeLessThanOrEqual(
-      97
-    );
-    fireEvent.keyDown(slider, { key: "Home" });
-    expect(Number(slider.getAttribute("aria-valuenow"))).toBeGreaterThanOrEqual(
-      3
-    );
-
     fireEvent.click(screen.getByRole("button", { name: "Feed" }));
     unmount();
     expect(log.buffersDeleted).toBe(log.buffersMade);
     expect(lose).toHaveBeenCalled();
   });
 
-  it("2021 mode hides the divider and picking a theme brings compare back", () => {
-    stubContext(fakeGL().gl);
+  it("Original shows the original tank and picking a theme turns it off", () => {
+    const { gl, log } = fakeGL();
+    stubContext(gl);
     render(<Aquarium />);
-    expect(screen.queryByRole("slider")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "2021" }));
     expect(screen.queryByRole("slider")).toBeNull();
+    const original = screen.getByRole("button", { name: "Original" });
+    fireEvent.click(original);
+    expect(original.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("img").getAttribute("aria-label")).toMatch(
+      /original tank/
+    );
     const kelp = screen.getByRole("radio", { name: "Kelp forest" });
     fireEvent.click(kelp);
     expect(kelp.getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("radiogroup", { name: "Theme" })).toBeTruthy();
     expect(screen.getByText(/Garibaldi\./)).toBeTruthy();
-    expect(
-      screen
-        .getByRole("button", { name: "Compare" })
-        .getAttribute("aria-pressed")
-    ).toBe("true");
-    expect(screen.queryByRole("slider")).toBeTruthy();
+    expect(original.getAttribute("aria-pressed")).toBe("false");
+    expect(log.badMatrix).toBe(0);
   });
 
   it("the deep sea has no shark, and each theme lists who lives there", () => {

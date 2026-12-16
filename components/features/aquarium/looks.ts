@@ -48,7 +48,7 @@ export interface Look {
 export const LOOKS: Record<LookId, Look> = {
   "2021": {
     id: "2021",
-    label: "2021",
+    label: "Original",
     skyTop: [0, 0, 0],
     skyBottom: [0, 0, 0],
     rays: 0,
