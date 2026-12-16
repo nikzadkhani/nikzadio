@@ -22,6 +22,7 @@ const ART: Record<ArtKind, () => React.JSX.Element> = {
   paint: Paint,
   terminal: Terminal,
   tank: Tank,
+  chess: ChessArt,
 };
 
 function Lake() {
@@ -214,6 +215,61 @@ function Tank() {
           strokeWidth="1.5"
         />
       ))}
+    </>
+  );
+}
+
+function ChessArt() {
+  // A corner of a board with a knight, a pawn and a teal arrow for "the move I'd play".
+  const squares: React.JSX.Element[] = [];
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 6; x++) {
+      squares.push(
+        <rect
+          key={`${x}-${y}`}
+          x={70 + x * 30}
+          y={40 + y * 30}
+          width={30}
+          height={30}
+          fill={(x + y) % 2 ? "#a8a29e" : "#e7e5e4"}
+        />
+      );
+    }
+  }
+  return (
+    <>
+      <rect x="66" y="36" width="188" height="128" rx="10" fill="#78716c" />
+      {squares}
+      <text x="85" y="154" textAnchor="middle" fontSize="26" fill="#1c1917">
+        ♞
+      </text>
+      <text
+        x="205"
+        y="64"
+        textAnchor="middle"
+        fontSize="24"
+        fill="#fafaf9"
+        stroke="#1c1917"
+        strokeWidth="0.8"
+      >
+        ♟
+      </text>
+      <path
+        d="M85 126 L85 70 L108 70"
+        fill="none"
+        stroke="#0f766e"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M103 61 L113 70 L103 79"
+        fill="none"
+        stroke="#0f766e"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </>
   );
 }

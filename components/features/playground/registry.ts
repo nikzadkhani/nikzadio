@@ -5,7 +5,7 @@
 // are kept several lines apart so two PRs that each flip a different entry
 // merge without a conflict.
 
-export type ArtKind = "lake" | "paint" | "terminal" | "tank";
+export type ArtKind = "lake" | "paint" | "terminal" | "tank" | "chess";
 
 export type Experiment = {
   /** Path segment under /playground. */
@@ -60,6 +60,16 @@ export const experiments: Experiment[] = [
       "The site as plain text in your terminal, plus a Wordle you play with curl against a solver.",
     art: "terminal",
     live: false,
+  },
+
+  {
+    slug: "chess",
+    title: "Play me at chess",
+    eyebrow: "Imitation learning · 13,979 games",
+    blurb:
+      "A bot trained on every chess.com game I've played. It plays the move I would, blunders included.",
+    art: "chess",
+    live: true,
   },
 ];
 
