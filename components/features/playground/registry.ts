@@ -29,7 +29,7 @@ export const experiments: Experiment[] = [
     blurb:
       "Steer a penguin across a frozen lake to its igloo, then watch it learn the way itself.",
     art: "lake",
-    live: false,
+    live: true,
   },
 
   {
