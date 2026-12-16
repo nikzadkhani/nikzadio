@@ -325,7 +325,7 @@ export function StyleBooth() {
           <div
             className={cn(
               "relative flex min-h-64 items-center justify-center overflow-hidden rounded-[20px] bg-white dark:bg-stone-950",
-              !hasResult && !camera && "aspect-[4/3]",
+              !hasResult && !camera && "aspect-[16/10]",
               camera && "aspect-video"
             )}
           >
@@ -342,7 +342,7 @@ export function StyleBooth() {
               ref={outRef}
               aria-label={`Your photo painted in the style of ${styleName}`}
               className={cn(
-                "block h-auto max-h-[70vh] w-auto max-w-full",
+                "block h-auto max-h-[70vh] w-full object-contain",
                 (!hasResult || comparing || camera) && "hidden"
               )}
             />
@@ -350,7 +350,7 @@ export function StyleBooth() {
               ref={origRef}
               aria-label="Your original photo"
               className={cn(
-                "block h-auto max-h-[70vh] w-auto max-w-full",
+                "block h-auto max-h-[70vh] w-full object-contain",
                 !(hasResult && comparing) && "hidden"
               )}
             />
@@ -468,7 +468,7 @@ export function StyleBooth() {
               ))}
               <label
                 className={cn(
-                  "group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed text-center text-[11px] transition-all focus-within:ring-2 focus-within:ring-teal-700 lg:col-span-2 lg:aspect-[2/1] lg:text-xs",
+                  "group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed text-center text-[11px] transition-all focus-within:ring-2 focus-within:ring-teal-700 lg:col-span-2 lg:aspect-[3/1] lg:text-xs",
                   styleId === "custom"
                     ? "border-teal-700 ring-2 ring-teal-700"
                     : "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
