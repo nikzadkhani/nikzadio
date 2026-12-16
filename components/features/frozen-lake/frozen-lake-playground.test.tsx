@@ -119,6 +119,10 @@ describe("FrozenLakePlayground", () => {
       fireEvent.click(screen.getByRole("radio", { name: "4" }));
       fireEvent.click(screen.getByRole("radio", { name: "Slippery" }));
       expect(screen.getByText("Why these arrows")).toBeDefined();
+      // No odds to show before it has trained.
+      expect(screen.getByText("Odds now").nextElementSibling?.textContent).toBe(
+        "–"
+      );
       fireEvent.click(screen.getByRole("button", { name: "Fast" }));
       fireEvent.click(screen.getByRole("button", { name: "Train" }));
       for (
@@ -161,6 +165,32 @@ describe("FrozenLakePlayground", () => {
       ).toBeGreaterThan(0);
       fireEvent.click(screen.getByRole("button", { name: "Pause" }));
       expect(screen.getByText("Paused.")).toBeDefined();
+    });
+
+    it("shows the 2021 agent never winning, and stops exactly at the cap", () => {
+      vi.useFakeTimers({
+        toFake: [
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "performance",
+        ],
+      });
+      render(<FrozenLakePlayground />);
+      fireEvent.click(screen.getByRole("radio", { name: "2021 as written" }));
+      expect(screen.getByText(/pushes left into the wall/)).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: "Fast" }));
+      fireEvent.click(screen.getByRole("button", { name: "Train" }));
+      for (let i = 0; i < 60 * 30 && !screen.queryByText(/Still no win/); i++) {
+        act(() => {
+          vi.advanceTimersByTime(16);
+        });
+      }
+      expect(
+        screen.getByText("Still no win after 2,000 episodes.")
+      ).toBeDefined();
+      expect(screen.getByText("Episodes").nextElementSibling?.textContent).toBe(
+        "2,000"
+      );
     });
   });
 });

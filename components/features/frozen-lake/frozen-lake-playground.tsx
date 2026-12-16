@@ -142,14 +142,18 @@ export function FrozenLakePlayground() {
       const rate = SPEEDS[speedRef.current];
       budget += (Math.min(now - last, 100) / 1000) * rate.perSecond;
       last = now;
-      const n = Math.min(Math.floor(budget), 500);
+      let n = Math.min(Math.floor(budget), 500);
       budget -= Math.floor(budget);
+      // Never run past the cap, so the counter stops where the page says.
+      if (rate.unit === "episode")
+        n = Math.min(n, Math.max(0, EPISODE_CAP - sim.agent.episodes));
       const rand = Math.random;
       for (let i = 0; i < n; i++) {
         if (rate.unit === "step") step(sim.env, sim.agent, rand);
         else runEpisode(sim.env, sim.agent, rand);
       }
-      if (n > 0 && now - lastEval > 200) {
+      const atCap = sim.agent.episodes >= EPISODE_CAP;
+      if ((n > 0 && now - lastEval > 200) || atCap) {
         lastEval = now;
         const policy = greedyPolicy(sim.agent.q, sim.env.states);
         sim.chance = successChance(sim.env, policy);
@@ -289,13 +293,19 @@ export function FrozenLakePlayground() {
   const stepping = running && speed === "steps";
   const trail = stepping ? agent.trail : agent.lastTrail;
   const trailSet = new Set(stepping ? trail : []);
-  const agentAt = stepping
-    ? agent.state
-    : trail.length
-      ? trail[trail.length - 1]
-      : env.start;
   const fewest = sim.fewest;
   const started = agent.episodes > 0 || agent.t > 0;
+  // Once solid ice is learned, park the agent on the flag its route reaches,
+  // rather than wherever its last exploring episode happened to end.
+  const learnedSolid = stopReason === "mastered" && !lake.slippery;
+  const goalCell = lake.cells.indexOf("G");
+  const agentAt = stepping
+    ? agent.state
+    : learnedSolid
+      ? goalCell
+      : trail.length
+        ? trail[trail.length - 1]
+        : env.start;
   // On slippery ice the arrows are not a route: a move often slips.
   const route = started && !lake.slippery ? greedyRoute(env, policy) : null;
   const routeMoves =
@@ -380,7 +390,7 @@ export function FrozenLakePlayground() {
               <>
                 <StatChip
                   label="Odds now"
-                  value={reachable ? pct(chance) : "–"}
+                  value={reachable && started ? pct(chance) : "–"}
                   tone={done ? "good" : "neutral"}
                 />
                 <StatChip
