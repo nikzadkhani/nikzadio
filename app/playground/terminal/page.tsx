@@ -23,9 +23,9 @@ export default function TerminalPage() {
       }
       meta={
         <>
-          <p>needs · curl, nothing else</p>
-          <p>game state · lives in the URL</p>
-          <p>new word · 00:00 UTC</p>
+          <p>Needs only curl</p>
+          <p>The game lives in the URL</p>
+          <p>New word at 00:00 UTC</p>
         </>
       }
       notes={

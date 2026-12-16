@@ -229,96 +229,86 @@ export function WebTerminal() {
   return (
     <div data-name="web-terminal">
       <Stage label="Terminal">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-6">
+        <div
+          className="overflow-hidden rounded-lg bg-[#0c0a09] text-[#e7e5e4] ring-1 ring-stone-900/10 dark:ring-stone-700/60"
+          onClick={(e) => {
+            // Click anywhere on the screen to type, unless selecting text.
+            if (
+              !window.getSelection()?.toString() &&
+              e.target === e.currentTarget
+            )
+              inputRef.current?.focus();
+          }}
+        >
+          <div className="border-b border-stone-800 px-4 py-2.5 font-mono text-xs text-stone-500">
+            ~ nikzad.io
+          </div>
           <div
-            className="overflow-hidden rounded-[20px] bg-[#0c0a09] text-[#e7e5e4] shadow-inner ring-1 ring-stone-900/10 dark:ring-stone-700/60"
-            onClick={(e) => {
-              // Click anywhere on the screen to type, unless selecting text.
-              if (
-                !window.getSelection()?.toString() &&
-                e.target === e.currentTarget
-              )
-                inputRef.current?.focus();
+            ref={screenRef}
+            role="log"
+            aria-live="polite"
+            aria-label="Terminal output"
+            tabIndex={0}
+            className="h-[22rem] overflow-auto px-4 py-3 font-mono text-[12px] leading-[1.55] sm:h-[26rem] sm:text-[13px]"
+            onClick={() => {
+              if (!window.getSelection()?.toString()) inputRef.current?.focus();
             }}
           >
-            <div className="flex items-center gap-1.5 border-b border-stone-800 px-4 py-3">
-              <span className="h-3 w-3 rounded-full bg-[#ef4444]" />
-              <span className="h-3 w-3 rounded-full bg-[#f59e0b]" />
-              <span className="h-3 w-3 rounded-full bg-[#22c55e]" />
-              <span className="ml-2 font-mono text-xs text-stone-500">
-                ~ nikzad.io
-              </span>
-            </div>
-            <div
-              ref={screenRef}
-              role="log"
-              aria-live="polite"
-              aria-label="Terminal output"
-              tabIndex={0}
-              className="h-[22rem] overflow-auto px-4 py-3 font-mono text-[12px] leading-[1.55] sm:h-[26rem] sm:text-[13px]"
-              onClick={() => {
-                if (!window.getSelection()?.toString())
-                  inputRef.current?.focus();
-              }}
-            >
-              {entries.map((entry) => (
-                <div key={entry.id}>
-                  {entry.command && (
-                    <div className="mt-1">
-                      <span className="text-teal-400">$</span> {entry.command}
-                    </div>
-                  )}
-                  <pre className="font-mono [overflow-wrap:anywhere] whitespace-pre-wrap sm:[overflow-wrap:normal] sm:whitespace-pre">
-                    {entry.output.map((s, i) => (
-                      <span
-                        key={i}
-                        style={{
-                          color: s.fg,
-                          backgroundColor: s.bg,
-                          fontWeight: s.bold ? 600 : undefined,
-                          opacity: s.dim ? 0.6 : undefined,
-                        }}
-                      >
-                        {s.text}
-                        {s.bg && TILE_MEANING[s.bg] && (
-                          <span className="sr-only">
-                            {` ${TILE_MEANING[s.bg]}, `}
-                          </span>
-                        )}
-                      </span>
-                    ))}
-                  </pre>
-                </div>
-              ))}
-              {busy && <div className="text-stone-500">…</div>}
-            </div>
-            <form
-              onSubmit={onSubmit}
-              className="flex items-center gap-2 border-t border-stone-800 px-4 py-3 font-mono text-[16px] sm:text-[13px]"
-            >
-              <span aria-hidden className="text-teal-400">
-                $
-              </span>
-              <input
-                ref={inputRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={onKeyDown}
-                placeholder={placeholder}
-                aria-label="Command"
-                autoCapitalize="off"
-                autoCorrect="off"
-                autoComplete="off"
-                spellCheck={false}
-                enterKeyHint="go"
-                className="min-w-0 flex-1 bg-transparent text-[#fafaf9] caret-teal-400 outline-none placeholder:text-stone-600"
-              />
-            </form>
+            {entries.map((entry) => (
+              <div key={entry.id}>
+                {entry.command && (
+                  <div className="mt-1">
+                    <span className="text-teal-400">$</span> {entry.command}
+                  </div>
+                )}
+                <pre className="font-mono [overflow-wrap:anywhere] whitespace-pre-wrap sm:[overflow-wrap:normal] sm:whitespace-pre">
+                  {entry.output.map((s, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        color: s.fg,
+                        backgroundColor: s.bg,
+                        fontWeight: s.bold ? 600 : undefined,
+                        opacity: s.dim ? 0.6 : undefined,
+                      }}
+                    >
+                      {s.text}
+                      {s.bg && TILE_MEANING[s.bg] && (
+                        <span className="sr-only">
+                          {` ${TILE_MEANING[s.bg]}, `}
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </pre>
+              </div>
+            ))}
+            {busy && <div className="text-stone-500">…</div>}
           </div>
-
-          <div className="hidden space-y-4 lg:block">{sideCards}</div>
+          <form
+            onSubmit={onSubmit}
+            className="flex items-center gap-2 border-t border-stone-800 px-4 py-3 font-mono text-[16px] sm:text-[13px]"
+          >
+            <span aria-hidden className="text-teal-400">
+              $
+            </span>
+            <input
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder={placeholder}
+              aria-label="Command"
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              className="min-w-0 flex-1 bg-transparent text-[#fafaf9] caret-teal-400 outline-none placeholder:text-stone-600"
+            />
+          </form>
         </div>
-        <div className="h-6" />
+        <div className="h-5" />
       </Stage>
 
       <Dock label="Terminal shortcuts">
@@ -343,7 +333,7 @@ export function WebTerminal() {
         </DockButton>
       </Dock>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:hidden">
+      <div className="mt-10 grid gap-6 sm:grid-cols-2 sm:gap-10">
         {sideCards}
       </div>
     </div>
