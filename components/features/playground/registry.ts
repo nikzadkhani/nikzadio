@@ -27,7 +27,7 @@ export const experiments: Experiment[] = [
     title: "Frozen Lake",
     eyebrow: "Reinforcement learning · 2021",
     blurb:
-      "Draw holes in the ice and watch an agent learn to walk across without falling in.",
+      "Steer a penguin across a frozen lake to its igloo, then watch it learn the way itself.",
     art: "lake",
     live: true,
   },
