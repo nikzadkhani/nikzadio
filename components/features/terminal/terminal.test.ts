@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { parseAnsi, stripAnsi } from "./ansi";
-import { parseCommand, routeFor } from "./commands";
 
 describe("parseAnsi", () => {
   it("splits text into styled pieces and resets", () => {
@@ -23,47 +22,5 @@ describe("parseAnsi", () => {
   it("ignores codes it doesn't know instead of printing them", () => {
     expect(parseAnsi("\x1b[5mx")).toEqual([{ text: "x" }]);
     expect(stripAnsi("\x1b[1;32mok\x1b[0m")).toBe("ok");
-  });
-});
-
-describe("parseCommand", () => {
-  it("reads curl against the site in its usual forms", () => {
-    expect(parseCommand("curl nikzad.io")).toEqual({
-      kind: "fetch",
-      path: "/",
-    });
-    expect(parseCommand("$ curl -L https://www.nikzad.io/terminal")).toEqual({
-      kind: "fetch",
-      path: "/terminal",
-    });
-    expect(parseCommand("curl -sL nikzad.io/")).toEqual({
-      kind: "fetch",
-      path: "/",
-    });
-  });
-
-  it("refuses other sites", () => {
-    expect(parseCommand("curl example.com").kind).toBe("error");
-    expect(parseCommand("curl nikzad.io.evil.com/x").kind).toBe("error");
-    expect(parseCommand("curl nikzad.io//evil.com").kind).toBe("error");
-  });
-
-  it("doesn't treat a bare word as a command", () => {
-    expect(parseCommand("crane").kind).toBe("error");
-  });
-
-  it("knows help, clear and empty lines", () => {
-    expect(parseCommand("help").kind).toBe("help");
-    expect(parseCommand("clear").kind).toBe("clear");
-    expect(parseCommand("   ").kind).toBe("empty");
-    expect(parseCommand("ls").kind).toBe("error");
-    expect(parseCommand("curl").kind).toBe("error");
-  });
-});
-
-describe("routeFor", () => {
-  it("serves the home page as text", () => {
-    expect(routeFor("/")).toBe("/terminal");
-    expect(routeFor("/terminal")).toBe("/terminal");
   });
 });

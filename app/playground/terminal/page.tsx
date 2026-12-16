@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { ExperienceShell, HowItWorks } from "@/features/playground";
-import { WebTerminal } from "@/features/terminal";
+import { CurlReplay } from "@/features/terminal";
+import { renderTerminal } from "@/lib/terminal";
 
 export const metadata: Metadata = {
   title: "Terminal",
-  description:
-    "nikzad.io as coloured plain text for curl, built from the same résumé data as the site.",
+  description: "nikzad.io as coloured text, for curl.",
   alternates: { canonical: "/playground/terminal" },
 };
 
@@ -13,37 +13,19 @@ export default function TerminalPage() {
   return (
     <ExperienceShell
       slug="terminal"
-      lede={
-        <p>
-          Point curl at nikzad.io and the site answers in text: my experience,
-          skills and papers, coloured for a terminal. Try it here, then in your
-          own.
-        </p>
-      }
-      meta={
-        <>
-          <p>Needs only curl</p>
-          <p>Built from the same data as the site</p>
-          <p>No contact details in the text</p>
-        </>
-      }
+      lede={<p>Run curl on nikzad.io and you get the site as coloured text.</p>}
+      meta={<p>Works in any terminal</p>}
       notes={
         <HowItWorks>
           <p>
-            When a request comes from curl, wget or a similar tool and
-            doesn&apos;t ask for HTML, the home page answers with a coloured
-            text version built from the same résumé data as this site. Browsers
-            still get the normal page.
-          </p>
-          <p>
-            The text is made once when the site is built and cached like any
-            static file, so it costs nothing to serve and never drifts from the
-            web page.
+            curl and wget get this text. Browsers get the normal page. Use{" "}
+            <code className="font-mono text-xs">-L</code> because nikzad.io
+            redirects to www.nikzad.io.
           </p>
         </HowItWorks>
       }
     >
-      <WebTerminal />
+      <CurlReplay output={renderTerminal()} />
     </ExperienceShell>
   );
 }

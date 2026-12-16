@@ -1,1 +1,1 @@
-export { WebTerminal } from "./web-terminal";
+export { CurlReplay } from "./curl-replay";

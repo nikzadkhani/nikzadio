@@ -1,6 +1,6 @@
 // Turns the ANSI-coloured text that /terminal sends to curl into styled
-// pieces the web terminal can draw. Only the SGR codes that route uses are
-// understood; anything else is ignored rather than printed.
+// pieces the replay on /playground/terminal can draw. Only the SGR codes
+// that route uses are understood; anything else is ignored, not printed.
 
 export type Segment = {
   text: string;
