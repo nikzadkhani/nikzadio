@@ -1,7 +1,7 @@
 // Building blocks every Playground experiment shares, so they read as one
 // set. The rules behind them are in DESIGN.md: hairlines rather than cards,
-// mono only for live numbers and code, one accent, and the same short
-// transition everywhere.
+// buttons that match the rest of the site, mono only for live numbers and
+// code, and the same short transition everywhere.
 //
 // Only Segmented takes a callback, and none use hooks, so they all work in
 // server and client components.
@@ -42,9 +42,8 @@ export function Stage({
 }
 
 /**
- * The control bar. Place it right after a <Stage>: it pulls itself up so it
- * sits across the stage's bottom edge, the same dark pill as the site nav.
- * On small screens it wraps.
+ * The controls for an experiment: a plain row of buttons right under its
+ * <Stage>, styled like the buttons on the home page. Wraps on small screens.
  */
 export function Dock({
   children,
@@ -56,29 +55,23 @@ export function Dock({
   className?: string;
 }) {
   return (
-    <div className="relative z-10 -mt-6 flex justify-center px-2">
-      <div
-        role="toolbar"
-        aria-label={label}
-        data-name="pg-dock"
-        className={cn(
-          "flex max-w-full flex-wrap items-center justify-center gap-1 rounded-[22px] bg-stone-900 p-1.5 text-stone-300 sm:rounded-full dark:bg-stone-100 dark:text-stone-600",
-          className
-        )}
-      >
-        {children}
-      </div>
+    <div
+      role="toolbar"
+      aria-label={label}
+      data-name="pg-dock"
+      className={cn(
+        "mt-4 flex flex-wrap items-center gap-2 text-sm text-stone-600 dark:text-stone-300",
+        className
+      )}
+    >
+      {children}
     </div>
   );
 }
 
+/** A little extra space between groups of buttons in a <Dock>. */
 export function DockDivider() {
-  return (
-    <span
-      aria-hidden
-      className="mx-1 hidden h-5 w-px bg-stone-700 sm:block dark:bg-stone-300"
-    />
-  );
+  return <span aria-hidden className="w-2" />;
 }
 
 type DockButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -87,6 +80,22 @@ type DockButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** For on/off controls. Sets aria-pressed and the pressed look. */
   pressed?: boolean;
 };
+
+/** Class names for a Dock button, for labels and links that act as one. */
+export function dockButtonClass({
+  variant = "default",
+  pressed,
+}: { variant?: "primary" | "default"; pressed?: boolean } = {}) {
+  return cn(
+    motion,
+    "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-4 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 disabled:cursor-not-allowed disabled:opacity-40 dark:focus-visible:outline-stone-100",
+    variant === "primary"
+      ? "border-stone-900 bg-stone-900 text-white hover:bg-stone-700 dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
+      : pressed
+        ? "border-stone-400 bg-stone-200 text-stone-900 dark:border-stone-500 dark:bg-stone-700 dark:text-stone-50"
+        : "border-stone-200 bg-stone-100 text-stone-900 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:border-stone-600"
+  );
+}
 
 export function DockButton({
   variant = "default",
@@ -99,16 +108,7 @@ export function DockButton({
     <button
       type={type}
       aria-pressed={pressed}
-      className={cn(
-        motion,
-        "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40",
-        variant === "primary"
-          ? "bg-teal-700 text-white hover:bg-teal-600"
-          : pressed
-            ? "bg-stone-700 text-white dark:bg-stone-300 dark:text-stone-900"
-            : "hover:bg-stone-800 hover:text-white dark:hover:bg-stone-200 dark:hover:text-stone-900",
-        className
-      )}
+      className={cn(dockButtonClass({ variant, pressed }), className)}
       {...props}
     />
   );

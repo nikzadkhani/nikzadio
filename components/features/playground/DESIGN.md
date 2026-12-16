@@ -15,15 +15,19 @@ identical everywhere, and only what sits inside the stage changes.
   the weight of all of them.
 - Navigation still feels like one app: the site header stays put and Next.js
   swaps only the page content, with no full reload.
-- No categories. Five experiments read best as one numbered list. Add groups
-  only if the list passes about twelve.
+- The hub is a gallery: a real screenshot of each experiment, its name and
+  one line. No numbers, categories, tags or arrows. Add groups only if the
+  list passes about twelve.
+- Hub pictures live in `public/playground/previews/<slug>.jpg`, 1200×900.
+  Boards and grids sit whole on stone-100; photos and screens fill the
+  frame. Take them from the real page, never draw a stand-in.
 
 ## Who owns what
 
 | Layer       | Owner           | What it is                                                                                            |
 | ----------- | --------------- | ----------------------------------------------------------------------------------------------------- |
 | Site chrome | the site        | Top nav, theme, fonts. Unchanged by the Playground.                                                   |
-| Frame       | `playground/`   | Hub index, back link and number, title, lede, facts line, notes, previous and next.                   |
+| Frame       | `playground/`   | Hub gallery, back link, title, lede, notes, previous and next.                                        |
 | Controls    | `playground/`   | `Stage`, `Dock`, `DockButton`, `StatChip` (a plain readout), `InfoCard` (a ruled note), `HowItWorks`. |
 | Instrument  | each experiment | What is drawn inside the `Stage`: the grid, the canvas, the terminal text.                            |
 
@@ -43,8 +47,10 @@ than styling one locally.
 ## Colour
 
 - Stone for all chrome, in light and dark.
-- One accent, teal-700 (teal-400 in dark), and only for the single main
-  action on a page and for a "this worked" readout.
+- Buttons match the home page: the one main action is filled stone-900
+  (stone-100 in dark), the rest are stone-100 with a hairline border.
+- One accent, teal-700 (teal-400 in dark), for a "this worked" readout and
+  focus rings. Never for a button.
 - The instrument may use its own colours, inside the stage only: the lake's
   blues, the painting, the terminal's ANSI colours.
 
@@ -54,8 +60,8 @@ than styling one locally.
   put in cards.
 - The stage is the only filled surface: 12px corners, a hairline border, no
   shadow. Anything nested inside it uses 8px corners or none.
-- Pills are for buttons only (the dock, matching the site nav). Readouts and
-  labels are plain text.
+- Pills are for buttons only. The `Dock` is a plain row of them under the
+  stage, not a floating bar. Readouts and labels are plain text.
 - No fake window chrome (traffic-light dots), no gradients, no glow, no
   illustrations standing in for the real thing.
 
@@ -67,12 +73,12 @@ than styling one locally.
 - Feedback motion is small and fast: 150ms, `cubic-bezier(0.2, 0, 0, 1)`,
   colour and up to 4px of movement. Use the `motion` class string from
   `primitives.tsx` so every control moves the same way.
-- Hub rows: on hover or keyboard focus the title underlines and the arrow
-  moves 4px. No lift, no shadow.
+- Hub tiles: on hover or keyboard focus the title underlines. The picture
+  stays still. No lift, no shadow.
 - No page transitions. Moving between experiments swaps the content at once.
 - Loading: the stage keeps its final size from the first paint, so nothing
-  jumps. Show progress as a thin bar plus plain words with real numbers
-  ("Downloading the painter, 3 of 6 MB"), never a spinner or a shimmer.
+  jumps. Show progress as a thin bar and a few plain words
+  ("Mixing the paints…"), never a spinner or a shimmer.
 - `prefers-reduced-motion`: frame transitions are off. An experiment that
   animates by itself should start still and wait for a press, or move at a
   calm pace with no flashing. Motion that a person starts (Train, Feed)
@@ -80,8 +86,21 @@ than styling one locally.
 
 ## Copy
 
-- First person, plain, specific. Say what it is, when it was built and what
-  to do: "In 2021 I wrote a Q-learning agent…". Avoid "Pick one and play",
-  "explore", "dive in" and other filler.
-- Facts under the lede are short and true: what it runs on, how big it is,
-  where the original code lives.
+Write the way I'd describe it to a friend who just opened the page. The
+reader knows nothing about how we built it, so the page says what the
+thing is and how to play with it, and nothing about our choices.
+
+- First person, plain, short. "In 2021 I wrote…", "Draw holes in the ice".
+- Lede: what it is and what to do, in one or two sentences.
+- Hub line: one sentence, same idea.
+- "How it works" explains the mechanism (the agent learns by trial and
+  reward), never why we picked it or what we fixed along the way.
+- Cut any line that answers a worry only we had: privacy, uploads,
+  servers, cost, upkeep, file size, load time, accuracy scores, bugs found.
+  Test: would a visitor with no context have asked this?
+- No "X, not Y", "no X, no Y" or "isn't X, it's Y". Say the positive thing.
+- No lists of three for rhythm, no fragments joined by semicolons or
+  dashes, no stat strings like "56% · 83% · 1.2 MB".
+- No stock words: seamless, effortless, delightful, simply, just, explore,
+  dive in, journey.
+- No facts row under the lede. If a fact matters, it goes in a sentence.
