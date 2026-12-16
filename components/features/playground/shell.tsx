@@ -19,6 +19,7 @@ export function ExperienceShell({
   lede,
   children,
   notes,
+  source,
   className,
 }: {
   /** The experiment's slug in the registry. */
@@ -31,6 +32,8 @@ export function ExperienceShell({
   children: ReactNode;
   /** Notes below, usually <HowItWorks>. */
   notes?: ReactNode;
+  /** Where the code lives on GitHub. Shown top right as "Code on GitHub". */
+  source?: string;
   className?: string;
 }) {
   const experiment = findExperiment(slug);
@@ -42,21 +45,36 @@ export function ExperienceShell({
   return (
     <div className={cn("playground-bleed space-y-10 sm:space-y-12", className)}>
       <header className="space-y-4">
-        <Link
-          href={PLAYGROUND_PATH}
-          className={cn(
-            motion,
-            "group inline-flex items-baseline gap-1.5 text-sm text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+        <div className="flex items-baseline justify-between gap-4">
+          <Link href={PLAYGROUND_PATH} className={cn(motion, smallLink)}>
+            <span
+              aria-hidden
+              className={cn(motion, "inline-block group-hover:-translate-x-1")}
+            >
+              ←
+            </span>
+            Playground
+          </Link>
+          {source && (
+            <a
+              href={source}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(motion, smallLink)}
+            >
+              Code on GitHub
+              <span
+                aria-hidden
+                className={cn(
+                  motion,
+                  "inline-block group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                )}
+              >
+                ↗
+              </span>
+            </a>
           )}
-        >
-          <span
-            aria-hidden
-            className={cn(motion, "inline-block group-hover:-translate-x-1")}
-          >
-            ←
-          </span>
-          Playground
-        </Link>
+        </div>
         <h1 className="text-4xl font-semibold tracking-tight text-stone-900 sm:text-5xl dark:text-stone-50">
           {experiment.title}
         </h1>
@@ -81,6 +99,9 @@ export function ExperienceShell({
     </div>
   );
 }
+
+const smallLink =
+  "group inline-flex items-baseline gap-1.5 text-sm text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100";
 
 function Neighbour({
   experiment,
