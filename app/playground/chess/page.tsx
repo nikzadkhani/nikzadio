@@ -16,9 +16,8 @@ export default function ChessPage() {
       source="https://github.com/nikzadkhani/nikzadio/tree/main/lib/chess"
       lede={
         <p>
-          A bot that learned from every chess.com game I&apos;ve played since
-          2016. It plays the move I would, and it blunders about as often as I
-          do.
+          A bot that learned from every chess.com game I&apos;ve played. It
+          plays the move I would, and it blunders about as often as I do.
         </p>
       }
       notes={
