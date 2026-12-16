@@ -55,6 +55,16 @@
     scrollbar-width: none;
   }
 
+  /* Playground pages are wider than the 768px column the rest of the site
+     uses. This centres a box of up to 64rem on the page from inside that
+     column, keeping at least 1.5rem free on each side and never causing a
+     horizontal scrollbar. */
+  .playground-bleed {
+    --pg-width: min(64rem, calc(100vw - 3rem));
+    width: var(--pg-width);
+    margin-left: calc((100% - var(--pg-width)) / 2);
+  }
+
   .mask-gradient-x {
     mask-image: linear-gradient(
       to right,
