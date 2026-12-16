@@ -14,13 +14,13 @@ export default function TerminalPage() {
     <ExperienceShell
       slug="terminal"
       lede={<p>Run curl on nikzad.io and you get the site as coloured text.</p>}
-      meta={<p>Works in any terminal</p>}
       notes={
         <HowItWorks>
           <p>
-            curl and wget get this text. Browsers get the normal page. Use{" "}
-            <code className="font-mono text-xs">-L</code> because nikzad.io
-            redirects to www.nikzad.io.
+            The site looks at what&apos;s asking for the page. curl and wget get
+            this coloured text, and browsers get the normal page. Add{" "}
+            <code className="font-mono text-xs">-L</code> so curl follows
+            nikzad.io on to www.nikzad.io.
           </p>
         </HowItWorks>
       }

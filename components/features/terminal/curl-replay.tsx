@@ -184,7 +184,6 @@ export function CurlReplay({ output }: { output: string }) {
             </div>
           </div>
         </div>
-        <div className="h-5" />
       </Stage>
 
       <Dock label="Terminal controls">

@@ -57,7 +57,7 @@ export const experiments: Experiment[] = [
     title: "Terminal",
     eyebrow: "curl nikzad.io · 2026",
     blurb:
-      "Run curl nikzad.io and the whole site comes back as coloured text, made for a terminal.",
+      "Run curl nikzad.io in a terminal and the site prints out as coloured text.",
     art: "terminal",
     live: true,
   },
