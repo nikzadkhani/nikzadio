@@ -9,12 +9,12 @@ export async function getTopArtists(limit: number = 5): Promise<TopArtist[]> {
   const result = await pool.query(
     `
     SELECT
-      t.artist,
+      t.artist_name AS artist,
       COUNT(*) as count
-    FROM play_history ph
+    FROM listening_history ph
     JOIN tracks t ON ph.track_id = t.id
     WHERE ph.played_at > NOW() - INTERVAL '30 days'
-    GROUP BY t.artist
+    GROUP BY t.artist_name
     ORDER BY count DESC
     LIMIT $1
     `,
