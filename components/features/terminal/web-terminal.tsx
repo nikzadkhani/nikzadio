@@ -8,13 +8,21 @@ import {
   InfoCard,
   Stage,
 } from "@/features/playground";
-import { parseAnsi, type Segment } from "./ansi";
+import { BG, parseAnsi, type Segment } from "./ansi";
 import { parseCommand, routeFor, wordleGuesses } from "./commands";
 
 type Entry = { id: number; command?: string; output: Segment[] };
 
 const MAX_ENTRIES = 40;
 const MAX_GUESSES = 6;
+
+// Wordle tiles are coloured backgrounds, which a screen reader can't see.
+// These words are read out after each tile instead.
+const TILE_MEANING: Record<string, string> = {
+  [BG[42]]: "right spot",
+  [BG[43]]: "in the word",
+  [BG[100]]: "not in the word",
+};
 
 const HELP = [
   "",
@@ -246,6 +254,7 @@ export function WebTerminal() {
               role="log"
               aria-live="polite"
               aria-label="Terminal output"
+              tabIndex={0}
               className="h-[22rem] overflow-auto px-4 py-3 font-mono text-[12px] leading-[1.55] sm:h-[26rem] sm:text-[13px]"
               onClick={() => {
                 if (!window.getSelection()?.toString())
@@ -271,6 +280,11 @@ export function WebTerminal() {
                         }}
                       >
                         {s.text}
+                        {s.bg && TILE_MEANING[s.bg] && (
+                          <span className="sr-only">
+                            {` ${TILE_MEANING[s.bg]}, `}
+                          </span>
+                        )}
                       </span>
                     ))}
                   </pre>

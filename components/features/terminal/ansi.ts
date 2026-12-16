@@ -24,7 +24,7 @@ const FG: Record<number, string> = {
   97: "#fafaf9",
 };
 
-const BG: Record<number, string> = {
+export const BG: Record<number, string> = {
   40: "#0c0a09",
   41: "#dc2626",
   42: "#16a34a",
