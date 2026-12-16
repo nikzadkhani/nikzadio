@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { FrozenLakePlayground } from "./frozen-lake-playground";
 
 describe("FrozenLakePlayground", () => {
@@ -42,5 +42,57 @@ describe("FrozenLakePlayground", () => {
         .disabled
     ).toBe(true);
     expect(screen.getAllByRole("gridcell")).toHaveLength(144);
+  });
+
+  describe("training loop", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("trains until it masters the lake, then pauses itself", () => {
+      vi.useFakeTimers({
+        toFake: [
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "performance",
+        ],
+      });
+      render(<FrozenLakePlayground />);
+      fireEvent.click(screen.getByRole("radio", { name: "Fast" }));
+      fireEvent.click(screen.getByRole("button", { name: "Train" }));
+      expect(screen.getByRole("button", { name: "Pause" })).toBeDefined();
+      for (let i = 0; i < 60 * 30 && !screen.queryByText(/Learned it/); i++) {
+        act(() => {
+          vi.advanceTimersByTime(16);
+        });
+      }
+      expect(screen.getByText(/Learned it in [\d,]+ episodes/)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Train" })).toBeDefined();
+      expect(screen.getByText("100%")).toBeDefined();
+    });
+
+    it("moves one square at a time in step-by-step mode", () => {
+      vi.useFakeTimers({
+        toFake: [
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "performance",
+        ],
+      });
+      render(<FrozenLakePlayground />);
+      fireEvent.click(screen.getByRole("radio", { name: "Step by step" }));
+      fireEvent.click(screen.getByRole("button", { name: "Train" }));
+      for (let i = 0; i < 60; i++) {
+        act(() => {
+          vi.advanceTimersByTime(16);
+        });
+      }
+      // About one second at 8 moves a second: some squares now carry arrows.
+      expect(
+        screen.getAllByLabelText(/Ice, agent goes/).length
+      ).toBeGreaterThan(0);
+      fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+      expect(screen.getByText("Paused.")).toBeDefined();
+    });
   });
 });

@@ -265,6 +265,7 @@ export function FrozenLakePlayground() {
     : 0;
   const hp = HYPERPARAMS[variant];
   const canSlip = size <= MAX_SLIPPERY_SIZE;
+  const started = agent.episodes > 0 || agent.t > 0;
 
   let status: string;
   if (!reachable) status = "No way from start to goal. Erase a hole.";
@@ -276,8 +277,7 @@ export function FrozenLakePlayground() {
         ? `Still no win after ${EPISODE_CAP.toLocaleString()} episodes.`
         : `Stopped after ${EPISODE_CAP.toLocaleString()} episodes.`;
   else if (running) status = "Training…";
-  else if (agent.episodes === 0)
-    status = "Draw holes on the ice, then press Train.";
+  else if (!started) status = "Draw holes on the ice, then press Train.";
   else status = "Paused.";
 
   return (
@@ -393,11 +393,7 @@ export function FrozenLakePlayground() {
               disabled={!reachable}
               className="flex-1 rounded-full bg-stone-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-stone-700 disabled:opacity-40 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
             >
-              {running
-                ? "Pause"
-                : agent.episodes > 0 && !stopReason
-                  ? "Resume"
-                  : "Train"}
+              {running ? "Pause" : started && !stopReason ? "Resume" : "Train"}
             </button>
             <button
               type="button"
