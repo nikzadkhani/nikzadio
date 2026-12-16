@@ -16,8 +16,10 @@ export default function ChessPage() {
       source="https://github.com/nikzadkhani/nikzadio/tree/main/lib/chess"
       lede={
         <p>
-          A bot that learned from every chess.com game I&apos;ve played. It
-          plays the move I would, and it blunders about as often as I do.
+          This bot learned chess from every game I&apos;ve played on chess.com,
+          so it plays like me, blunders and all. Make a move to start, or press
+          Play as black and the bot opens. Your wins, draws and losses are kept
+          in this browser.
         </p>
       }
       notes={
@@ -26,26 +28,27 @@ export default function ChessPage() {
             <p>
               The bot starts from <a href="https://maiachess.com">Maia</a>, a
               small neural net from the University of Toronto&apos;s CSSLab that
-              learned to predict the moves people actually play. I pulled my
-              games from chess.com and kept training it on my own moves.
+              learned to predict the moves people actually play. It was then
+              trained further on every move I&apos;ve made on chess.com.
             </p>
             <p>
-              The net also sees my rating in each game, so it picked up how my
-              play changed as I improved. Here it plays as me at 1500.
+              The net also sees the player&apos;s rating in each game, so it
+              knows how a 1500 plays differently from a 1200. Here it plays as
+              me at 1500.
             </p>
             <p>
               Each move is one quick look at the board, the way I play blitz.
               The bot picks from its top few moves with a little randomness, so
               every game comes out a bit different. Turn on{" "}
-              <strong>My picks</strong> to see what I&apos;d play in your
-              position.
+              <strong>Hints</strong> to see what I&apos;d play in your position.
             </p>
           </HowItWorks>
           <div className="space-y-4">
             <InfoCard title="Controls">
               Drag a piece, or tap it and then tap a highlighted square. You can
               also type moves like e4, Nf3 or O-O. Take back undoes your last
-              move and my reply.
+              move and the bot&apos;s reply. A game counts toward your record
+              when it ends in mate, a draw or a resignation.
             </InfoCard>
             <InfoCard title="Credits">
               Base model: Maia by McIlroy-Young, Sen, Kleinberg and Anderson
