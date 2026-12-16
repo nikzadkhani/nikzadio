@@ -74,6 +74,16 @@ describe("FrozenLakePlayground", () => {
       expect(screen.getByRole("button", { name: "Train" })).toBeDefined();
       expect(screen.getByText("100%")).toBeDefined();
       expect(screen.getByText("14 moves")).toBeDefined();
+      // Nothing keeps training after it stops: the episode count matches.
+      const learned = screen.getByText(/Learned it in/).textContent ?? "";
+      const episodes = learned.match(/in ([\d,]+) episodes/)![1];
+      expect(screen.getAllByText(episodes).length).toBeGreaterThan(0);
+      for (let i = 0; i < 30; i++) {
+        act(() => {
+          vi.advanceTimersByTime(16);
+        });
+      }
+      expect(screen.getAllByText(episodes).length).toBeGreaterThan(0);
       expect(screen.getByTestId("route").getAttribute("data-reaches")).toBe(
         "true"
       );
@@ -93,7 +103,9 @@ describe("FrozenLakePlayground", () => {
       expect(
         screen.getByText(/Point at a square it has visited/)
       ).toBeDefined();
-      expect(screen.getByText(/traces the shortest safe route/)).toBeDefined();
+      expect(
+        screen.getAllByText(/traces the shortest safe route/).length
+      ).toBeGreaterThan(0);
     });
 
     it("moves one square at a time in step-by-step mode", () => {

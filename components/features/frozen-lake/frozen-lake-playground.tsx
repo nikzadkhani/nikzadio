@@ -143,13 +143,17 @@ export function FrozenLakePlayground() {
         lastEval = now;
         const policy = greedyPolicy(sim.agent.q, sim.env.states);
         sim.chance = successChance(sim.env, policy);
+        let stop: "mastered" | "cap" | null = null;
         if (mastered(sim, policy)) {
           sim.masteredAt = sim.agent.episodes;
-          setStopReason("mastered");
+          stop = "mastered";
+        } else if (sim.agent.episodes >= EPISODE_CAP) stop = "cap";
+        if (stop) {
+          // Stop right here, so the lake on screen is the one that passed.
+          setStopReason(stop);
           setRunning(false);
-        } else if (sim.agent.episodes >= EPISODE_CAP) {
-          setStopReason("cap");
-          setRunning(false);
+          rerender();
+          return;
         }
       }
       rerender();
@@ -445,14 +449,11 @@ export function FrozenLakePlayground() {
           >
             {status}
           </p>
-          <p className="mt-2 text-[13px] leading-snug text-stone-500 dark:text-stone-400">
-            Reaching the flag is worth 1, and each extra move cuts that by{" "}
-            {shrink}%, so squares nearer the flag are worth more and show a
-            deeper blue. Every arrow points to the move worth the most, so
-            following them from S traces the{" "}
-            {lake.slippery ? "safest" : "shortest safe"} route, drawn as a line
-            that turns green once it reaches the flag.
-          </p>
+          <HowToRead
+            className="mt-2 hidden sm:block"
+            shrink={shrink}
+            slippery={lake.slippery}
+          />
         </div>
 
         {/* Controls */}
@@ -537,6 +538,12 @@ export function FrozenLakePlayground() {
               Clear holes
             </button>
           </div>
+
+          <HowToRead
+            className="sm:hidden"
+            shrink={shrink}
+            slippery={lake.slippery}
+          />
 
           <MoveValues
             idx={inspectIdx}
@@ -736,6 +743,32 @@ const ARROW_GLYPHS = ["←", "↓", "→", "↑"];
  * What the agent has learned about one square: the value of each move. With
  * no square picked, a short note on how to read the lake.
  */
+/** One short note on how the shading, arrows and line fit together. */
+function HowToRead({
+  className,
+  shrink,
+  slippery,
+}: {
+  className: string;
+  shrink: number;
+  slippery: boolean;
+}) {
+  return (
+    <p
+      className={cn(
+        "text-[13px] leading-snug text-stone-500 dark:text-stone-400",
+        className
+      )}
+    >
+      Reaching the flag is worth 1, and each extra move cuts that by {shrink}%,
+      so squares nearer the flag are worth more and show a deeper blue. Every
+      arrow points to the move worth the most, so following them from S traces
+      the {slippery ? "safest" : "shortest safe"} route, drawn as a line that
+      turns green once it reaches the flag.
+    </p>
+  );
+}
+
 function MoveValues({
   idx,
   size,
