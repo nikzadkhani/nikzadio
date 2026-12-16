@@ -9,6 +9,7 @@ import {
   DockDivider,
   Stage,
   StatChip,
+  dockButtonClass,
 } from "@/features/playground";
 import { SIZES, STYLE_SIZE, fitSize, stylize } from "./core";
 import { initBackend, loadNets } from "./engine";
@@ -393,7 +394,7 @@ export function StyleBooth() {
             {!photo && !camera && (
               <div className="flex flex-col items-center gap-4 px-6 text-center">
                 <p className="max-w-xs text-stone-600 dark:text-stone-300">
-                  Start with a photo. It stays on this device.
+                  Start with a photo.
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
                   <StartButton primary onClick={loadSample}>
@@ -423,8 +424,8 @@ export function StyleBooth() {
                 <div className="absolute top-3 left-3">
                   <StatChip
                     tone="good"
-                    label="Painted"
-                    value={`${(status.ms / 1000).toFixed(1)} s on your device`}
+                    label="Painted in"
+                    value={`${(status.ms / 1000).toFixed(1)} s`}
                   />
                 </div>
                 <button
@@ -474,9 +475,7 @@ export function StyleBooth() {
                 <div
                   role="progressbar"
                   aria-label={
-                    status.kind === "loading"
-                      ? "Downloading the painter"
-                      : "Painting"
+                    status.kind === "loading" ? "Mixing the paints" : "Painting"
                   }
                   aria-valuemin={0}
                   aria-valuemax={100}
@@ -501,7 +500,7 @@ export function StyleBooth() {
                 </div>
                 <p className="text-sm text-stone-600 dark:text-stone-300">
                   {status.kind === "loading"
-                    ? "Loading the painter (6 MB, once)"
+                    ? "Mixing the paints…"
                     : `Painting in ${styleName}`}
                 </p>
               </div>
@@ -562,8 +561,6 @@ export function StyleBooth() {
             </div>
           </div>
         </div>
-        {/* Room for the dock that overlaps the stage's bottom edge. */}
-        <div className="h-6" />
       </Stage>
 
       <Dock label="Style booth controls">
@@ -577,7 +574,12 @@ export function StyleBooth() {
         ) : (
           <>
             <DockButton onClick={openCamera}>Take a photo</DockButton>
-            <label className="inline-flex min-h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-within:ring-2 focus-within:ring-teal-500 hover:bg-stone-800 hover:text-white dark:hover:bg-stone-200 dark:hover:text-stone-900">
+            <label
+              className={cn(
+                dockButtonClass(),
+                "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-stone-900 dark:focus-within:outline-stone-100"
+              )}
+            >
               Upload
               <input
                 type="file"
@@ -631,10 +633,8 @@ export function StyleBooth() {
 
 function startClass(primary: boolean) {
   return cn(
-    "inline-flex min-h-10 cursor-pointer items-center rounded-full px-4 text-sm font-medium transition-colors select-none focus-within:ring-2 focus-within:ring-teal-700",
-    primary
-      ? "bg-teal-700 text-white hover:bg-teal-600"
-      : "border border-stone-300 text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-900"
+    dockButtonClass({ variant: primary ? "primary" : "default" }),
+    "min-h-10 cursor-pointer select-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-stone-900 dark:focus-within:outline-stone-100"
   );
 }
 
