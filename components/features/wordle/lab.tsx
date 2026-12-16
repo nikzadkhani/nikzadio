@@ -157,7 +157,9 @@ export function WordleLab({
   }, [answer, answers, bank, current, done]);
 
   // Typing on a real keyboard. Enter and Space on a focused button press
-  // that button instead.
+  // that button instead. Typing a letter while a button has focus (say,
+  // right after clicking New word) moves focus off it, so the Enter that
+  // follows submits the guess rather than pressing the button again.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -166,6 +168,10 @@ export function WordleLab({
         return;
       }
       const onButton = el?.closest("button, a, [role=radio]");
+      const typing = e.key === "Backspace" || /^[a-z]$/i.test(e.key);
+      if (typing && !done && onButton instanceof HTMLElement) {
+        onButton.blur();
+      }
       if (e.key === "Enter") {
         if (onButton) return;
         e.preventDefault();
@@ -179,7 +185,7 @@ export function WordleLab({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [submit, backspace, typeLetter]);
+  }, [submit, backspace, typeLetter, done]);
 
   // When the game ends, bring the result line into view if the keyboard
   // had scrolled it away.
@@ -483,7 +489,7 @@ function Race({
               </span>
               <span
                 className={cn(
-                  "block truncate text-sm",
+                  "block text-sm leading-snug",
                   isYou || isSelected
                     ? "font-semibold text-stone-900 dark:text-stone-50"
                     : "text-stone-700 dark:text-stone-300"

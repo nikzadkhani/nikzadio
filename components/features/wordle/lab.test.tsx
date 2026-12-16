@@ -139,6 +139,18 @@ describe("WordleLab", () => {
     expect(screen.getByText("Typing crane.")).toBeTruthy();
   });
 
+  it("moves focus off a clicked button once you start typing", async () => {
+    pickCrane();
+    renderLab();
+    const newWord = screen.getByRole("button", { name: "New word" });
+    newWord.focus();
+    for (const key of "crane")
+      fireEvent.keyDown(document.activeElement!, { key });
+    expect(document.activeElement).not.toBe(newWord);
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    expect(await screen.findByText(/You got CRANE in 1/)).toBeTruthy();
+  });
+
   it("shows the word after six misses and places you after the solvers that got it", async () => {
     pickCrane();
     renderLab();
