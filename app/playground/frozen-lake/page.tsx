@@ -16,9 +16,9 @@ export default function FrozenLakePage() {
       source="https://github.com/nikzadkhani/Q-Learning-with-Frozen-Lake"
       lede={
         <p>
-          In 2021 I wrote an agent that learns to cross a frozen lake. Draw some
-          holes in the ice, press Train, and watch it figure out a way from the
-          start to the flag.
+          An agent that learns to cross a frozen lake. Draw some holes in the
+          ice, press Train, and watch it figure out a way from the start to the
+          flag.
         </p>
       }
       notes={
@@ -32,8 +32,8 @@ export default function FrozenLakePage() {
           <p>
             It starts out hopeful: every move it hasn&apos;t tried yet looks
             worth trying, and when two moves look equally good it picks one at
-            random. Pick the 2021 original to watch an agent that starts with no
-            hope at all and walks into the left wall forever.
+            random. Pick Hopeless to watch an agent that starts with no hope at
+            all and walks into the left wall forever.
           </p>
           <p>
             On slippery ice a move goes where the agent meant only a third of

@@ -603,7 +603,7 @@ export function FrozenLakePlayground() {
               onChange={changeVariant}
               options={[
                 { value: "fixed", label: "Hopeful" },
-                { value: "original", label: "2021 original" },
+                { value: "original", label: "Hopeless" },
               ]}
             />
           </div>
@@ -778,10 +778,10 @@ function WhyItWorks({
     return (
       <div className="space-y-2">
         <p>
-          The 2021 agent starts every estimate at 0 and breaks ties by taking
-          the first move, which is left. On solid ice no move looks better than
-          another until it reaches the flag, so it pushes left into the wall and
-          never gets there.
+          The hopeless agent starts every estimate at 0 and breaks ties by
+          taking the first move, which is left. On solid ice no move looks
+          better than another until it reaches the flag, so it pushes left into
+          the wall and never gets there.
         </p>
         <p>Switch back to the hopeful agent to watch it learn.</p>
       </div>
