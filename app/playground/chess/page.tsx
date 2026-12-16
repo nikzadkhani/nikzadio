@@ -5,7 +5,7 @@ import { ChessGame } from "@/features/chess/chess-game";
 export const metadata: Metadata = {
   title: "Play me at chess",
   description:
-    "A chess bot trained on Nikzad Khani's 13,979 chess.com games that plays the moves he would, mistakes included. It runs in your browser.",
+    "A chess bot trained on Nikzad Khani's 13,979 chess.com games that plays the moves Nikzad would, mistakes included. It runs in your browser.",
   alternates: { canonical: "/playground/chess" },
 };
 
@@ -23,7 +23,7 @@ export default function ChessPage() {
       meta={
         <>
           <p>13,979 games · 436k of my moves</p>
-          <p>55% my exact move · 83% in its top 3</p>
+          <p>56% my exact move · 83% in its top 3</p>
           <p>1.2 MB · runs on your device</p>
         </>
       }
@@ -39,11 +39,13 @@ export default function ChessPage() {
               my newest 1,000 games.
             </p>
             <p>
-              On those held-out games it picks my exact move 55% of the time, up
-              from 50% for stock Maia, and my move is in its top three 83% of
-              the time. That sounds low, but people don&apos;t play the same
-              move in the same position every time, and around 55% is what
-              personalized models like this get on one player.
+              The net also sees my rating in each game, so it learned how my
+              play changed as I improved. Here it plays as me at 1500. On the
+              held-out games it picks my exact move 56% of the time, up from 50%
+              for stock Maia, and my move is in its top three 83% of the time.
+              That sounds low, but people don&apos;t play the same move in the
+              same position every time, and the mid-50s are what personalized
+              models like this get on one player.
             </p>
             <p>
               The net has six residual blocks and about 600,000 weights. Your

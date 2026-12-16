@@ -17,8 +17,12 @@ export function gameFens(game: Chess): string[] {
 }
 
 /** The net's input for the current position. */
+/** The net was trained with my rating in each game; it plays as me at about my recent median. */
+export const BOT_RATING = 1500;
+export const RATING_PLANE = (BOT_RATING - 1400) / 400;
+
 export function gamePlanes(game: Chess): Float32Array {
-  return encodePlanes(gameFens(game));
+  return encodePlanes(gameFens(game), RATING_PLANE);
 }
 
 /** Turn the net's 1858 logits into a probability for each legal move, highest first. */

@@ -13,8 +13,10 @@ export function positionKey(fen: string): string {
 
 /**
  * @param fens every position of the game so far, oldest first, ending with the current one.
+ * @param ratingPlane value for plane 110, which lc0 leaves at zero. The fine-tuned net reads
+ *   my rating there as (rating - 1400) / 400, so a different rating nudges its style.
  */
-export function encodePlanes(fens: string[]): Float32Array {
+export function encodePlanes(fens: string[], ratingPlane = 0): Float32Array {
   const planes = new Float32Array(112 * 64);
   const cur = fens[fens.length - 1].split(" ");
   const usWhite = cur[1] === "w";
@@ -52,6 +54,7 @@ export function encodePlanes(fens: string[]): Float32Array {
   fill(107, castling.includes(themK) ? 1 : 0);
   fill(108, usWhite ? 0 : 1);
   fill(109, Number(cur[4]) || 0);
+  fill(110, ratingPlane);
   fill(111, 1);
   return planes;
 }

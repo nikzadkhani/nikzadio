@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import { parseMaia, runMaia } from "../maia";
 import { encodePlanes } from "../encode";
-import { gameFens, moveProbabilities, pickMove } from "../bot";
+import { RATING_PLANE, gameFens, moveProbabilities, pickMove } from "../bot";
 import { POLICY_INDEX } from "../policy-index";
 
 const MODEL =
@@ -27,7 +27,7 @@ function play(moves: string[]) {
 describe("Maia engine matches the PyTorch reference", () => {
   for (const fx of fixtures) {
     it(`after ${fx.moves.length} moves`, () => {
-      const planes = encodePlanes(gameFens(play(fx.moves)));
+      const planes = encodePlanes(gameFens(play(fx.moves)), RATING_PLANE);
       expect(planes.reduce((a, b) => a + b, 0)).toBeCloseTo(fx.planesum, 3);
       const lg = runMaia(net, planes);
       let maxDiff = 0;
