@@ -8,7 +8,7 @@ import type { Summary } from "@/lib/wordle/strategies";
 export const metadata: Metadata = {
   title: "Wordle solvers",
   description:
-    "Watch ten Wordle strategies, from letter frequency to minimax, race to guess the same word.",
+    "Play a round of Wordle, then see how ten solving strategies did on the same word.",
   alternates: { canonical: "/playground/wordle" },
 };
 
@@ -26,7 +26,9 @@ export default function WordlePage() {
       source="https://github.com/nikzadkhani/WordleAnalysis"
       lede={
         <p>
-          Ten ways to solve Wordle. Type a word and watch them race to guess it.
+          Guess the five-letter word in six tries. Green is the right letter in
+          the right spot, and yellow is in the word somewhere else. Then see how
+          ten solving strategies did on the same word.
         </p>
       }
       notes={
@@ -59,7 +61,6 @@ export default function WordlePage() {
         summaries={summaries}
         gamesBytes={bench.gamesBytes}
         answers={ANSWERS}
-        initialAnswer="crane"
       />
     </ExperienceShell>
   );

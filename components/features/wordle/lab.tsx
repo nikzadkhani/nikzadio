@@ -1,9 +1,10 @@
 "use client";
 
-// The Wordle lab: every strategy plays the same answer side by side, one
-// guess at a time, and a table compares them over the whole answer list.
-// All games were played ahead of time by scripts/wordle-bench.ts; this file
-// only replays them, so nothing heavy runs in the browser.
+// The Wordle page: the visitor plays a random answer, then sees how every
+// strategy did on the same word, with their own game ranked among them. A
+// table below compares the strategies over the whole answer list. The
+// strategies' games were played ahead of time by scripts/wordle-bench.ts;
+// this file only replays them, so nothing heavy runs in the browser.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -15,15 +16,26 @@ import {
   StatChip,
   motion,
 } from "@/features/playground";
+import { BANK } from "@/lib/wordle/bank";
 import { decodeGame, type GamesFile } from "@/lib/wordle/bench-data";
 import {
   ALL_GREEN,
   STRATEGIES,
+  score,
   type Game,
+  type GameStep,
   type StrategyId,
   type Summary,
 } from "@/lib/wordle/strategies";
 import { cn } from "@/utils/cn";
+import {
+  Keyboard,
+  MAX_GUESSES,
+  PlayerBoard,
+  TILE,
+  letterStates,
+  marks,
+} from "./play";
 
 export const GAMES_URL = "/playground/wordle/games.json";
 const STEP_MS = 650;
@@ -35,29 +47,49 @@ type Summaries = {
   bank: Summary[] | null;
 };
 
+type Pick = StrategyId | "you";
+
+type Entry = {
+  key: Pick;
+  name: string;
+  game: Game;
+  /** Guesses taken, or null when the visitor missed in six. */
+  count: number | null;
+  rank: number;
+};
+
 export function WordleLab({
   summaries,
   gamesBytes,
   answers,
-  initialAnswer,
 }: {
   summaries: Summaries;
   /** Size of the replay file, for the loading bar. */
   gamesBytes: number;
-  /** The answer list, so typing a word can be checked before games load. */
+  /** The answer list the puzzle is drawn from. */
   answers: readonly string[];
-  initialAnswer: string;
 }) {
   const { data, loaded, failed } = useGames(gamesBytes);
-  const [answer, setAnswer] = useState(initialAnswer);
-  const [draft, setDraft] = useState(initialAnswer);
-  const [selected, setSelected] = useState<StrategyId>("max-position");
-  // How many guesses to show. null shows the whole game.
+  // Drawn on the first guess, so the server and browser render the same
+  // empty board.
+  const [answer, setAnswer] = useState<string | null>(null);
+  const [guesses, setGuesses] = useState<string[]>([]);
+  const [current, setCurrent] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Pick>("you");
+  // How many solver guesses to show. null shows the whole game.
   const [turn, setTurn] = useState<number | null>(null);
-  const answerSet = useMemo(() => new Set(answers), [answers]);
+  const bank = useMemo(() => new Set(BANK), []);
+
+  const steps = useMemo(
+    () => (answer ? playerSteps(guesses, answer) : []),
+    [guesses, answer]
+  );
+  const won = answer !== null && guesses.at(-1) === answer;
+  const done = won || guesses.length >= MAX_GUESSES;
 
   const games = useMemo(() => {
-    if (!data) return null;
+    if (!data || !answer || !done) return null;
     const at = data.answers.indexOf(answer);
     if (at < 0) return null;
     const out = {} as Record<StrategyId, Game>;
@@ -65,7 +97,19 @@ export function WordleLab({
       out[id] = decodeGame(answer, data.games[id][at]);
     }
     return out;
-  }, [data, answer]);
+  }, [data, answer, done]);
+
+  const entries = useMemo(
+    () =>
+      games && answer
+        ? standings(
+            games,
+            { answer, steps, solved: won },
+            won ? steps.length : null
+          )
+        : null,
+    [games, answer, steps, won]
+  );
 
   const longest = games
     ? Math.max(...STRATEGIES.map(({ id }) => games[id].steps.length))
@@ -81,134 +125,258 @@ export function WordleLab({
     return () => window.clearTimeout(timer);
   }, [playing, turn]);
 
-  const choose = useCallback((word: string) => {
-    setAnswer(word);
-    setDraft(word);
-    setTurn(null);
-  }, []);
-
-  const randomWord = () => {
-    let next = answer;
-    while (next === answer) {
-      next = answers[Math.floor(Math.random() * answers.length)];
+  const typeLetter = useCallback(
+    (ch: string) => {
+      if (done) return;
+      setMessage(null);
+      setCurrent((c) => (c.length < 5 ? c + ch : c));
+    },
+    [done]
+  );
+  const backspace = useCallback(() => {
+    if (done) return;
+    setMessage(null);
+    setCurrent((c) => c.slice(0, -1));
+  }, [done]);
+  const submit = useCallback(() => {
+    if (done) return;
+    if (current.length < 5) {
+      setMessage("Five letters, please.");
+      return;
     }
-    choose(next);
+    if (!bank.has(current)) {
+      setMessage(`${current} isn't in the word list.`);
+      return;
+    }
+    const target =
+      answer ?? answers[Math.floor(Math.random() * answers.length)];
+    setAnswer(target);
+    setGuesses((g) => [...g, current]);
+    setCurrent("");
+    setMessage(null);
+  }, [answer, answers, bank, current, done]);
+
+  // Typing on a real keyboard. Enter and Space on a focused button press
+  // that button instead. Typing a letter while a button has focus (say,
+  // right after clicking New word) moves focus off it, so the Enter that
+  // follows submits the guess rather than pressing the button again.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target instanceof Element ? e.target : null;
+      if (el?.closest("input, textarea, select, [contenteditable=true]")) {
+        return;
+      }
+      const onButton = el?.closest("button, a, [role=radio]");
+      const typing = e.key === "Backspace" || /^[a-z]$/i.test(e.key);
+      if (typing && !done && onButton instanceof HTMLElement) {
+        onButton.blur();
+      }
+      if (e.key === "Enter") {
+        if (onButton) return;
+        e.preventDefault();
+        submit();
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        backspace();
+      } else if (/^[a-z]$/i.test(e.key)) {
+        typeLetter(e.key.toLowerCase());
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [submit, backspace, typeLetter, done]);
+
+  // When the game ends, bring the result line into view if the keyboard
+  // had scrolled it away.
+  const resultRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (done) resultRef.current?.scrollIntoView({ block: "nearest" });
+  }, [done]);
+
+  const newWord = () => {
+    setAnswer(null);
+    setGuesses([]);
+    setCurrent("");
+    setMessage(null);
+    setSelected("you");
+    setTurn(null);
   };
 
-  const draftClean = draft.trim().toLowerCase();
-  const draftProblem =
-    draftClean.length === 5 && !answerSet.has(draftClean)
-      ? "That word isn't on the answer list."
-      : null;
+  const shownGame: Game | null =
+    selected === "you"
+      ? answer
+        ? { answer, steps, solved: won }
+        : null
+      : (games?.[selected] ?? null);
+  const shownName =
+    selected === "you"
+      ? "You"
+      : STRATEGIES.find((s) => s.id === selected)!.name;
 
   return (
     <div className="space-y-12">
       <div>
-        <Stage label="Every strategy on one word" className="min-h-[34rem]">
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <form
-              className="flex items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (answerSet.has(draftClean)) choose(draftClean);
-              }}
-            >
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-stone-500 dark:text-stone-400">
-                  Answer
-                </span>
-                <input
-                  value={draft}
-                  maxLength={5}
-                  spellCheck={false}
-                  autoComplete="off"
-                  aria-invalid={draftProblem ? true : undefined}
-                  aria-describedby="wordle-answer-hint"
-                  onChange={(e) => {
-                    const v = e.target.value.replace(/[^a-z]/gi, "");
-                    setDraft(v);
-                    const w = v.toLowerCase();
-                    if (w.length === 5 && answerSet.has(w)) choose(w);
-                  }}
-                  className={cn(
-                    motion,
-                    "h-9 w-28 rounded-lg border border-stone-200 bg-white px-3 font-mono text-sm tracking-[0.2em] text-stone-900 lowercase outline-none focus-visible:border-teal-700 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100 dark:focus-visible:border-teal-400"
-                  )}
-                />
-              </label>
+        <Stage label="Wordle" className="min-h-[36rem]">
+          {!done ? (
+            <div className="flex flex-col items-center gap-4 py-1">
+              <PlayerBoard steps={steps} current={current} />
               <p
-                id="wordle-answer-hint"
-                className={cn(
-                  "pb-2 text-xs",
-                  draftProblem
-                    ? "text-stone-900 dark:text-stone-100"
-                    : "text-stone-500 dark:text-stone-400"
-                )}
+                aria-live="polite"
+                className="min-h-5 text-sm text-stone-600 dark:text-stone-300"
               >
-                {draftProblem ??
-                  `Any of the ${answers.length.toLocaleString()} answers.`}
+                {message}
               </p>
-            </form>
-            <div className="flex gap-x-5">
-              <StatChip
-                label="Guess"
-                value={turn === null ? "all" : Math.min(turn, longest)}
-              />
-              <StatChip
-                label="Fewest"
-                tone="good"
-                value={fewestSoFar(games, turn) ?? "–"}
+              <Keyboard
+                states={letterStates(steps)}
+                onLetter={typeLetter}
+                onEnter={submit}
+                onBackspace={backspace}
               />
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                <p
+                  ref={resultRef}
+                  aria-live="polite"
+                  className="scroll-mt-24 text-base text-stone-900 dark:text-stone-50"
+                >
+                  {resultLine(answer!, won ? steps.length : null, entries)}
+                </p>
+                {turn !== null && (
+                  <StatChip label="Guess" value={Math.min(turn, longest)} />
+                )}
+              </div>
 
-          {!data && (
-            <Loading loaded={loaded} total={gamesBytes} failed={failed} />
-          )}
+              {!data && (
+                <Loading loaded={loaded} total={gamesBytes} failed={failed} />
+              )}
 
-          {games && (
-            <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
-              <Race
-                games={games}
-                turn={turn}
-                selected={selected}
-                onSelect={setSelected}
-              />
-              <Board
-                game={games[selected]}
-                name={STRATEGIES.find((s) => s.id === selected)!.name}
-                turn={turn}
-              />
-            </div>
+              {entries && shownGame && (
+                <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
+                  <Race
+                    entries={entries}
+                    turn={turn}
+                    selected={selected}
+                    onSelect={setSelected}
+                  />
+                  <Board
+                    game={shownGame}
+                    name={shownName}
+                    turn={selected === "you" ? null : turn}
+                  />
+                </div>
+              )}
+            </>
           )}
         </Stage>
-        <Dock label="Replay controls">
-          <DockButton
-            variant="primary"
-            disabled={!games}
-            onClick={() => setTurn(playing ? null : 0)}
-          >
-            {playing ? "Show all" : "Play guess by guess"}
+        <Dock label="Game controls">
+          {done && (
+            <>
+              <DockButton
+                disabled={!games}
+                onClick={() => setTurn(playing ? null : 0)}
+              >
+                {playing ? "Show all" : "Replay the solvers"}
+              </DockButton>
+              <DockButton
+                disabled={!games || (turn !== null && turn >= longest)}
+                onClick={() => setTurn((t) => (t === null ? 1 : t + 1))}
+                aria-label="Show one more solver guess"
+              >
+                Step
+              </DockButton>
+              <DockDivider />
+            </>
+          )}
+          <DockButton variant={done ? "primary" : "default"} onClick={newWord}>
+            New word
           </DockButton>
-          <DockButton
-            disabled={!games || (turn !== null && turn >= longest)}
-            onClick={() => setTurn((t) => (t === null ? 1 : t + 1))}
-            aria-label="Show one more guess"
-          >
-            Step
-          </DockButton>
-          <DockDivider />
-          <DockButton onClick={randomWord}>Random word</DockButton>
         </Dock>
       </div>
 
       <Leaderboard
         summaries={summaries}
-        selected={selected}
-        onSelect={setSelected}
+        selected={selected === "you" ? null : selected}
+        onSelect={(id) => {
+          if (done) setSelected(id);
+        }}
       />
     </div>
   );
+}
+
+/** Colours each guess and counts the allowed words still possible after it. */
+function playerSteps(guesses: string[], answer: string): GameStep[] {
+  let left: readonly string[] = BANK;
+  return guesses.map((guess) => {
+    const pattern = score(guess, answer);
+    left = left.filter((w) => score(guess, w) === pattern);
+    return { guess, pattern, left: left.length };
+  });
+}
+
+/**
+ * Everyone in order of guesses. A visitor who missed sits after every solver
+ * that got it in six. Ties share a place, and the visitor is listed first in
+ * a tie.
+ */
+function standings(
+  games: Record<StrategyId, Game>,
+  yours: Game,
+  yourCount: number | null
+): Entry[] {
+  const key = (e: Omit<Entry, "rank">) => e.count ?? MAX_GUESSES + 0.5;
+  const rows: Omit<Entry, "rank">[] = [
+    { key: "you", name: "You", game: yours, count: yourCount },
+    ...STRATEGIES.map((s) => ({
+      key: s.id,
+      name: s.name,
+      game: games[s.id],
+      count: games[s.id].steps.length,
+    })),
+  ];
+  const sorted = rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => key(a.r) - key(b.r) || a.i - b.i)
+    .map(({ r }) => r);
+  return sorted.map((r) => ({
+    ...r,
+    rank: 1 + sorted.filter((o) => key(o) < key(r)).length,
+  }));
+}
+
+function ordinal(n: number): string {
+  const rem = n % 100;
+  if (rem >= 11 && rem <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
+function resultLine(
+  answer: string,
+  count: number | null,
+  entries: Entry[] | null
+): string {
+  const word = answer.toUpperCase();
+  if (!entries) {
+    return count === null
+      ? `The word was ${word}.`
+      : `You got ${word} in ${count}.`;
+  }
+  const you = entries.find((e) => e.key === "you")!;
+  const tied = entries.filter(
+    (e) => e.key !== "you" && e.rank === you.rank
+  ).length;
+  const place =
+    `${tied ? "tied for" : ""} ${ordinal(you.rank)} of ${entries.length}`.trim();
+  if (count === null) {
+    const inSix = entries.filter(
+      (e) => e.key !== "you" && e.count !== null && e.count <= MAX_GUESSES
+    ).length;
+    return `The word was ${word}. ${inSix} of the ${entries.length - 1} solvers got it in six.`;
+  }
+  return `You got ${word} in ${count}, ${place}.`;
 }
 
 /** Downloads the saved games once, reporting progress in bytes. */
@@ -276,85 +444,58 @@ function Loading({
   );
 }
 
-const TILE: Record<string, string> = {
-  g: "bg-emerald-600 text-white border-emerald-600",
-  y: "bg-amber-400 text-stone-900 border-amber-400",
-  "-": "bg-stone-400 text-white border-stone-400 dark:bg-stone-600 dark:border-stone-600",
-};
-
-function marks(pattern: number): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < 5; i++) {
-    out.push("-yg"[pattern % 3]);
-    pattern = Math.floor(pattern / 3);
-  }
-  return out;
-}
-
-/** The fewest guesses among games that have finished by this turn. */
-function fewestSoFar(
-  games: Record<StrategyId, Game> | null,
-  turn: number | null
-): number | null {
-  if (!games) return null;
-  const done = STRATEGIES.map(({ id }) => games[id].steps.length).filter(
-    (n) => turn === null || n <= turn
-  );
-  return done.length ? Math.min(...done) : null;
-}
-
 function shown(game: Game, turn: number | null) {
   return turn === null ? game.steps : game.steps.slice(0, turn);
 }
 
-/** One row per strategy: its guesses as small coloured squares. */
+/** Everyone's game on this word, fewest guesses first. */
 function Race({
-  games,
+  entries,
   turn,
   selected,
   onSelect,
 }: {
-  games: Record<StrategyId, Game>;
+  entries: Entry[];
   turn: number | null;
-  selected: StrategyId;
-  onSelect: (id: StrategyId) => void;
+  selected: Pick;
+  onSelect: (key: Pick) => void;
 }) {
-  const best = Math.min(...STRATEGIES.map(({ id }) => games[id].steps.length));
   return (
     <ol
-      aria-label="Each strategy's guesses"
+      aria-label="Everyone's guesses on this word"
       className="divide-y divide-stone-200 dark:divide-stone-800"
     >
-      {STRATEGIES.map((s) => {
-        const game = games[s.id];
-        const steps = shown(game, turn);
-        const done = steps.length === game.steps.length;
-        const isSelected = s.id === selected;
+      {entries.map((e) => {
+        const isYou = e.key === "you";
+        const steps = isYou ? e.game.steps : shown(e.game, turn);
+        const done = steps.length === e.game.steps.length;
+        const isSelected = e.key === selected;
         return (
-          <li key={s.id}>
+          <li key={e.key}>
             <button
               type="button"
               aria-pressed={isSelected}
-              onClick={() => onSelect(s.id)}
+              onClick={() => onSelect(e.key)}
               className={cn(
                 motion,
-                "grid w-full grid-cols-[minmax(0,11rem)_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-lg px-2 py-2 text-left",
+                "grid w-full grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_2rem] items-center gap-3 rounded-lg px-2 py-2 text-left",
                 isSelected
                   ? "bg-white dark:bg-stone-900"
                   : "hover:bg-white/60 dark:hover:bg-stone-900/60"
               )}
             >
-              <span className="min-w-0">
-                <span
-                  className={cn(
-                    "block truncate text-sm",
-                    isSelected
-                      ? "font-semibold text-stone-900 dark:text-stone-50"
-                      : "text-stone-700 dark:text-stone-300"
-                  )}
-                >
-                  {s.name}
-                </span>
+              <span className="font-mono text-xs text-stone-500 tabular-nums dark:text-stone-400">
+                {e.rank}
+              </span>
+              <span
+                className={cn(
+                  "block text-sm leading-snug",
+                  isYou || isSelected
+                    ? "font-semibold text-stone-900 dark:text-stone-50"
+                    : "text-stone-700 dark:text-stone-300"
+                )}
+              >
+                {e.name}
               </span>
               <span
                 aria-hidden
@@ -365,7 +506,7 @@ function Race({
                     key={i}
                     className={cn(
                       "flex gap-px",
-                      i === 6 && "border-l border-stone-400 pl-1.5"
+                      i === MAX_GUESSES && "border-l border-stone-400 pl-1.5"
                     )}
                   >
                     {marks(step.pattern).map((m, j) => (
@@ -380,18 +521,24 @@ function Race({
               <span
                 className={cn(
                   "text-right font-mono text-sm tabular-nums",
-                  done && game.steps.length === best
+                  done && e.rank === 1 && e.count !== null
                     ? "font-medium text-teal-700 dark:text-teal-400"
                     : done
                       ? "text-stone-900 dark:text-stone-100"
                       : "text-stone-400 dark:text-stone-500"
                 )}
               >
-                {done ? game.steps.length : "…"}
+                {!done ? "…" : e.count === null ? "X" : e.count}
                 <span className="sr-only">
-                  {done
-                    ? ` guesses for ${s.name}`
-                    : ` ${s.name} is still guessing`}
+                  {!done
+                    ? ` ${e.name} is still guessing`
+                    : e.count === null
+                      ? isYou
+                        ? ", you missed in six"
+                        : `, ${e.name} missed in six`
+                      : isYou
+                        ? ` guesses for you, place ${e.rank}`
+                        : ` guesses for ${e.name}, place ${e.rank}`}
                 </span>
               </span>
             </button>
@@ -419,10 +566,13 @@ function Board({
       <p className="mb-3 text-sm font-semibold text-stone-900 dark:text-stone-50">
         {name}
       </p>
-      <ol aria-label={`${name}'s board`} className="space-y-1.5">
+      <ol
+        aria-label={name === "You" ? "Your board" : `${name}'s board`}
+        className="space-y-1.5"
+      >
         {steps.map((step, i) => (
           <li key={i}>
-            {i === 6 && (
+            {i === MAX_GUESSES && (
               <p className="mb-1.5 border-t border-stone-300 pt-1.5 text-xs text-stone-500 dark:border-stone-700 dark:text-stone-400">
                 Past six guesses, a real game would be lost
               </p>
@@ -466,7 +616,7 @@ function Leaderboard({
   onSelect,
 }: {
   summaries: Summaries;
-  selected: StrategyId;
+  selected: StrategyId | null;
   onSelect: (id: StrategyId) => void;
 }) {
   const [set, setSet] = useState<SetKey>("answers");
