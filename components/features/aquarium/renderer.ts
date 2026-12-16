@@ -235,6 +235,81 @@ void main() {
   gl_FragColor = vec4(uCol, a * uAlpha);
 }`;
 
+/** where the kelp blades stand: x, z, segments, phase */
+export const KELP = [
+  [-1.7, -1.2, 9, 0.0],
+  [-1.25, -1.45, 7, 1.7],
+  [-0.4, -1.5, 8, 2.9],
+  [0.9, -1.35, 9, 4.1],
+  [1.55, -1.1, 7, 5.3],
+  [1.9, -0.4, 6, 0.8],
+  [-2.0, -0.2, 6, 3.6],
+  [0.25, -1.7, 10, 6.2],
+];
+
+export interface CameraOut {
+  view: Mat4;
+  proj: Mat4;
+  viewProj: Mat4;
+  eye: Float32Array;
+  tmp: Mat4;
+}
+
+/** the camera both renderers share: back far enough that the tank fits the canvas */
+export function computeCamera(
+  world: World,
+  aspect: number,
+  yaw: number,
+  o: CameraOut
+): void {
+  const b = world.box;
+  const half = Math.tan((FOV * Math.PI) / 360);
+  const need = aspect < 1.25 ? (b.x + 0.35) / aspect : b.y + 0.55;
+  const camZ = Math.max(6, need / half + b.z);
+  // view = T(0, -0.15, -camZ) · Rx(7°) · Ry(yaw): the camera looks a little down into the tank
+  translation(0, -0.15, -camZ, o.view);
+  multiply(o.view, rotation(7, 1, 0, 0, o.tmp), o.view);
+  multiply(o.view, rotation(yaw, 0, 1, 0, o.tmp), o.view);
+  perspective(FOV, aspect, 0.1, 40, o.proj);
+  multiply(o.proj, o.view, o.viewProj);
+  const inv = invert(o.view, o.tmp);
+  if (inv) {
+    o.eye[0] = inv[12];
+    o.eye[1] = inv[13];
+    o.eye[2] = inv[14];
+  }
+}
+
+/** Component.draw from 2021: translate, rotate, scale */
+export function placeBody(stack: MatrixStack, b: Body): void {
+  stack.translate(b.x, b.y, b.z);
+  stack.rotate(b.ay, 0, 1, 0); // fix: yaw first, then pitch (2021 did X then Y and rolled belly-up)
+  stack.rotate(b.ax, 1, 0, 0);
+  stack.rotate(b.az, 0, 0, 1);
+  stack.scale(b.s, b.s, b.s);
+}
+
+/** unproject a canvas pixel onto the plane z = 0 */
+export function pickPlane(
+  viewProj: Mat4,
+  tmp: Mat4,
+  width: number,
+  height: number,
+  px: number,
+  py: number
+): [number, number] | null {
+  const inv = invert(viewProj, tmp);
+  if (!inv) return null;
+  const nx = (px / width) * 2 - 1,
+    ny = 1 - (py / height) * 2;
+  const a = transformPoint(inv, nx, ny, -1),
+    b = transformPoint(inv, nx, ny, 1);
+  const dz = b[2] - a[2];
+  if (Math.abs(dz) < 1e-6) return null;
+  const s = -a[2] / dz;
+  return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+}
+
 export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
   const meshP = program(gl, MESH_VS, MESH_FS);
   const bgP = program(gl, BG_VS, BG_FS);
@@ -484,13 +559,6 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
   };
 
   /** Component.draw from 2021: translate, rotate, scale, then the displayable and children */
-  const placeBody = (b: Body) => {
-    stack.translate(b.x, b.y, b.z);
-    stack.rotate(b.ay, 0, 1, 0); // fix: yaw first, then pitch (2021 did X then Y and rolled belly-up)
-    stack.rotate(b.ax, 1, 0, 0);
-    stack.rotate(b.az, 0, 0, 1);
-    stack.scale(b.s, b.s, b.s);
-  };
 
   const ensureTankLines = (world: World) => {
     const b = world.box,
@@ -522,17 +590,6 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
     tankLines = { buf, count: e.length, key };
     return tankLines;
   };
-
-  const KELP = [
-    [-1.7, -1.2, 9, 0.0],
-    [-1.25, -1.45, 7, 1.7],
-    [-0.4, -1.5, 8, 2.9],
-    [0.9, -1.35, 9, 4.1],
-    [1.55, -1.1, 7, 5.3],
-    [1.9, -0.4, 6, 0.8],
-    [-2.0, -0.2, 6, 3.6],
-    [0.25, -1.7, 10, 6.2],
-  ];
 
   const drawLook = (world: World, look: Look, t: number) => {
     currentLook = look;
@@ -646,7 +703,7 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
         look.glow * Math.min(1, f.glow + (f.id === watchedId ? 0.45 : 0));
       setColor(col, glow);
       stack.push();
-      placeBody(f);
+      placeBody(stack, f);
       if (f.id === world.watchedId) {
         watchedMatrix = watchedMatrix ?? new Float32Array(16);
         watchedMatrix.set(stack.current);
@@ -672,7 +729,7 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
       for (const s of world.sharks) {
         if (!visible(s.x, s.y, s.z, SHARK_RADIUS)) continue;
         stack.push();
-        placeBody(s);
+        placeBody(stack, s);
         stack.push();
         stack.rotate(s.headAy, 0, 1, 0);
         sharkHead(stack, prim);
@@ -799,24 +856,8 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
     }
   };
 
-  const setCamera = (world: World, yaw: number) => {
-    const b = world.box;
-    const half = Math.tan((FOV * Math.PI) / 360);
-    const need = aspect < 1.25 ? (b.x + 0.35) / aspect : b.y + 0.55;
-    const camZ = Math.max(6, need / half + b.z);
-    // view = T(0, -0.2, -camZ) · Rx(6°) · Ry(yaw): the camera looks a little down into the tank
-    translation(0, -0.15, -camZ, view);
-    multiply(view, rotation(7, 1, 0, 0, tmp), view);
-    multiply(view, rotation(yaw, 0, 1, 0, tmp), view);
-    perspective(FOV, aspect, 0.1, 40, proj);
-    multiply(proj, view, viewProj);
-    const inv = invert(view, tmp);
-    if (inv) {
-      eye[0] = inv[12];
-      eye[1] = inv[13];
-      eye[2] = inv[14];
-    }
-  };
+  const setCamera = (world: World, yaw: number) =>
+    computeCamera(world, aspect, yaw, { view, proj, viewProj, eye, tmp });
 
   return {
     get watchedMatrix() {
@@ -866,16 +907,7 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
       void currentLook;
     },
     pick(px, py) {
-      const inv = invert(viewProj, tmp);
-      if (!inv) return null;
-      const nx = (px / width) * 2 - 1,
-        ny = 1 - (py / height) * 2;
-      const a = transformPoint(inv, nx, ny, -1),
-        b = transformPoint(inv, nx, ny, 1);
-      const dz = b[2] - a[2];
-      if (Math.abs(dz) < 1e-6) return null;
-      const s = -a[2] / dz;
-      return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+      return pickPlane(viewProj, tmp, width, height, px, py);
     },
     dispose() {
       for (const b of allBuffers) gl.deleteBuffer(b);

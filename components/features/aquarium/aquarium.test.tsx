@@ -17,10 +17,10 @@ const stubContext = (value: unknown) =>
   );
 
 describe("Aquarium", () => {
-  it("explains itself when the browser has no WebGL, and keeps the controls", async () => {
+  it("explains itself when the browser can draw nothing, and keeps the controls", async () => {
     stubContext(null);
     render(<Aquarium />);
-    expect(await screen.findByText(/can't draw WebGL/i)).toBeTruthy();
+    expect(await screen.findByText(/can't draw the tank/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Feed" })).toBeTruthy();
     expect(
       screen
@@ -39,7 +39,7 @@ describe("Aquarium", () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 120));
     });
-    expect(screen.queryByText(/can't draw WebGL/i)).toBeNull();
+    expect(screen.queryByText(/can't draw the tank/i)).toBeNull();
     expect(log.draws).toBeGreaterThan(0);
     expect(log.badMatrix).toBe(0);
 

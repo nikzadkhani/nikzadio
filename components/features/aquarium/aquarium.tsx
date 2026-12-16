@@ -20,6 +20,7 @@ import {
 } from "@/features/playground";
 import { LOOKS, NEW_LOOKS, type LookId } from "./looks";
 import { createRenderer, type Renderer } from "./renderer";
+import { createRenderer2D } from "./renderer2d";
 import { createWorld, feed, step, watchedFish, type World } from "./sim";
 
 export type ViewMode = "2021" | "compare" | "new";
@@ -75,6 +76,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
   const [shark, setShark] = useState(true);
   const [showMath, setShowMath] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [simple, setSimple] = useState(false);
   const [stats, setStats] = useState({
     fish: 9,
     fed: 0,
@@ -126,34 +128,49 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     const world = worldRef.current;
     let gl: WebGLRenderingContext | null = null;
     try {
-      gl = canvas.getContext("webgl", {
+      gl = (canvas.getContext("webgl", {
         antialias: true,
         alpha: false,
         powerPreference: "low-power",
         preserveDrawingBuffer: false,
-      });
+      }) ??
+        canvas.getContext(
+          "experimental-webgl"
+        )) as WebGLRenderingContext | null;
     } catch {
       gl = null;
     }
+    // no WebGL (blocklisted driver, no GPU): draw the same tank on the CPU with Canvas 2D
+    let ctx2d: CanvasRenderingContext2D | null = null;
     if (!gl) {
+      try {
+        ctx2d = canvas.getContext("2d", { alpha: false });
+      } catch {
+        ctx2d = null;
+      }
+    }
+    if (!gl && !ctx2d) {
       // deferred: setting state straight inside an effect would render twice
       queueMicrotask(() =>
-        setFailed("This browser can't draw WebGL, so the tank can't run here.")
+        setFailed("This browser can't draw the tank, so it can't run here.")
       );
       return;
     }
     const ctx = gl;
+    queueMicrotask(() => setSimple(!gl));
 
     let renderer: Renderer | null = null;
     const build = () => {
       try {
-        renderer = createRenderer(canvas, ctx);
+        renderer = ctx
+          ? createRenderer(canvas, ctx)
+          : createRenderer2D(canvas, ctx2d!);
         rendererRef.current = renderer;
         setFailed(null);
       } catch (e) {
         renderer = null;
         rendererRef.current = null;
-        if (!ctx.isContextLost())
+        if (!ctx?.isContextLost())
           setFailed("The tank couldn't start on this device's graphics.");
         void e;
       }
@@ -168,7 +185,9 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     let last = 0;
     let acc = 0;
     let time = 0;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // the CPU fallback fills every triangle by hand, so it gets fewer pixels
+    let dpr = Math.min(window.devicePixelRatio || 1, ctx ? 2 : 1);
+    const minDpr = ctx ? 0.75 : 0.5;
     let cssW = 1,
       cssH = 1;
     const frameTimes: number[] = [];
@@ -245,8 +264,8 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
       if (frameTimes.length === 60) {
         const avg = frameTimes.reduce((a, b) => a + b, 0) / 60;
         slowFrames = avg > 26 ? slowFrames + 1 : 0;
-        if (slowFrames > 45 && dpr > 0.75) {
-          dpr = Math.max(0.75, dpr * 0.8);
+        if (slowFrames > 45 && dpr > minDpr) {
+          dpr = Math.max(minDpr, dpr * 0.8);
           size();
           slowFrames = 0;
           frameTimes.length = 0;
@@ -344,7 +363,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
       rendererRef.current = null;
       // free the GPU context now instead of waiting for garbage collection;
       // browsers cap live WebGL contexts, so leaking them breaks later pages
-      ctx.getExtension("WEBGL_lose_context")?.loseContext();
+      ctx?.getExtension("WEBGL_lose_context")?.loseContext();
     };
   }, []);
 
@@ -522,6 +541,12 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             )}
             {!failed && (
               <>
+                {simple && (
+                  <p className="pointer-events-none absolute right-3 bottom-3 left-3 text-center text-[11px] text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">
+                    This browser has no WebGL, so you&apos;re seeing a simpler
+                    drawing with flat lighting.
+                  </p>
+                )}
                 <div className="absolute top-3 left-3">
                   {label("left", mode === "new" ? look.label : "2021")}
                 </div>
