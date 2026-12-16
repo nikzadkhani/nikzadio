@@ -9,7 +9,8 @@ import { ThemeToggle } from "@/ui";
 // Section links start with "/" so they also work from subpages like /playground.
 const navItems = [
   { name: "Experience", path: "/#experience" },
-  { name: "Skills", path: "/#skills" },
+  // Below 375px the full row is wider than the screen, so Skills goes first.
+  { name: "Skills", path: "/#skills", narrowHide: true },
   { name: "Education", path: "/#education", desktopOnly: true },
   { name: "Playground", path: "/playground" },
   { name: "Contact", path: "mailto:hello@nikzad.io", desktopOnly: true },
@@ -39,7 +40,10 @@ export function Header() {
       transition={{ duration: 0.3, ease: "easeInOut" }}
       className="fixed inset-x-0 top-4 z-50 mx-auto w-max max-w-[calc(100vw-1rem)] sm:top-6"
     >
-      <div className="flex items-center gap-1 rounded-full border border-stone-800 bg-stone-900 p-1 shadow-2xl shadow-stone-900/40 dark:border-stone-200 dark:bg-stone-100 dark:shadow-stone-100/20">
+      <div
+        data-name="site-nav"
+        className="flex items-center gap-1 rounded-full border border-stone-800 bg-stone-900 p-1 shadow-2xl shadow-stone-900/40 dark:border-stone-200 dark:bg-stone-100 dark:shadow-stone-100/20"
+      >
         {/* Home / Logo */}
         <Link
           href="/"
@@ -71,7 +75,7 @@ export function Header() {
                 key={item.path}
                 href={item.path}
                 aria-current={active ? "page" : undefined}
-                className={`${item.desktopOnly ? "hidden sm:inline-flex" : "inline-flex"} ${active ? "bg-stone-800 text-stone-100 dark:bg-stone-200 dark:text-stone-900" : "text-stone-400 dark:text-stone-500"} rounded-full px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all hover:bg-stone-800 hover:text-stone-100 sm:px-4 sm:text-sm dark:hover:bg-stone-200 dark:hover:text-stone-900`}
+                className={`${item.desktopOnly ? "hidden sm:inline-flex" : item.narrowHide ? "hidden min-[375px]:inline-flex" : "inline-flex"} ${active ? "bg-stone-800 text-stone-100 dark:bg-stone-200 dark:text-stone-900" : "text-stone-400 dark:text-stone-500"} rounded-full px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-all hover:bg-stone-800 hover:text-stone-100 sm:px-4 sm:text-sm dark:hover:bg-stone-200 dark:hover:text-stone-900`}
               >
                 {item.name}
               </Link>

@@ -43,7 +43,7 @@ function HubCard({ experiment }: { experiment: Experiment }) {
   return (
     <Link
       href={experimentHref(experiment.slug)}
-      className="group block h-full rounded-[28px] border border-stone-200 bg-white p-3 transition duration-200 hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-lg hover:shadow-stone-900/5 motion-reduce:transform-none dark:border-stone-800 dark:bg-stone-950 dark:hover:border-stone-700 dark:hover:shadow-black/40"
+      className="group block h-full rounded-[28px] border border-stone-200 bg-white p-3 transition duration-200 hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-lg hover:shadow-stone-900/5 focus-visible:-translate-y-0.5 focus-visible:border-stone-300 motion-reduce:transform-none dark:border-stone-800 dark:bg-stone-950 dark:hover:border-stone-700 dark:hover:shadow-black/40"
     >
       <div className="aspect-[16/10] overflow-hidden rounded-[20px] bg-stone-100 dark:bg-[#141210]">
         <ExperimentArt kind={experiment.art} />
@@ -62,7 +62,7 @@ function HubCard({ experiment }: { experiment: Experiment }) {
           Open{" "}
           <span
             aria-hidden
-            className="inline-block transition-transform group-hover:translate-x-0.5"
+            className="inline-block transition-transform group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5"
           >
             →
           </span>
