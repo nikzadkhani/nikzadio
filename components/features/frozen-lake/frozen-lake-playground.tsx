@@ -1,0 +1,605 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/utils/cn";
+import {
+  ACTIONS,
+  CLASSIC_4,
+  CLASSIC_8,
+  HYPERPARAMS,
+  MAX_SLIPPERY_SIZE,
+  adaptAgent,
+  buildEnv,
+  createAgent,
+  emptyLake,
+  goalReachable,
+  greedyPolicy,
+  lakeFromRows,
+  randomLake,
+  runEpisode,
+  step,
+  successChance,
+  type Agent,
+  type Cell,
+  type Env,
+  type Lake,
+  type Variant,
+} from "./q-learning";
+
+const SIZES = [4, 6, 8, 10, 12];
+
+const SPEEDS = {
+  steps: { label: "Step by step", unit: "step", perSecond: 8 },
+  normal: { label: "Normal", unit: "episode", perSecond: 20 },
+  fast: { label: "Fast", unit: "episode", perSecond: 200 },
+} as const;
+type Speed = keyof typeof SPEEDS;
+
+/** Stop on its own after this many episodes without mastering the lake. */
+const EPISODE_CAP = 2000;
+/** Mastered once the greedy policy wins at least this share of the best odds. */
+const MASTERY = 0.9;
+
+interface Sim {
+  lake: Lake;
+  env: Env;
+  agent: Agent;
+  best: number;
+  reachable: boolean;
+  chance: number;
+  masteredAt: number | null;
+}
+
+function lakeForSize(size: number): Lake {
+  if (size === 8) return lakeFromRows(CLASSIC_8);
+  if (size === 4) return lakeFromRows(CLASSIC_4);
+  return randomLake(size, 0.15, Math.random);
+}
+
+function makeSim(lake: Lake, variant: Variant, agent?: Agent, oldEnv?: Env) {
+  const env = buildEnv(lake);
+  const next =
+    agent && oldEnv && agent.variant === variant
+      ? adaptAgent(agent, oldEnv, env)
+      : createAgent(env, variant);
+  const reachable = goalReachable(lake);
+  return {
+    lake,
+    env,
+    agent: next,
+    best: reachable ? successChance(env) : 0,
+    reachable,
+    chance: successChance(env, greedyPolicy(next.q, env.states)),
+    masteredAt: null,
+  } satisfies Sim;
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+export function FrozenLakePlayground() {
+  const [variant, setVariant] = useState<Variant>("fixed");
+  const [speed, setSpeed] = useState<Speed>("normal");
+  const [running, setRunning] = useState(false);
+  const [stopReason, setStopReason] = useState<"mastered" | "cap" | null>(null);
+  const [, setFrame] = useState(0);
+  const rerender = useCallback(() => setFrame((f) => f + 1), []);
+
+  const simRef = useRef<Sim | null>(null);
+  if (simRef.current === null) {
+    simRef.current = makeSim(lakeFromRows(CLASSIC_8), "fixed");
+  }
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+
+  const replaceSim = useCallback(
+    (sim: Sim) => {
+      simRef.current = sim;
+      setStopReason(null);
+      if (!sim.reachable) setRunning(false);
+      rerender();
+    },
+    [rerender]
+  );
+
+  // Training loop: a fixed number of moves or episodes per second, so
+  // visitors can watch it learn instead of seeing the answer appear at once.
+  useEffect(() => {
+    if (!running) return;
+    let raf = 0;
+    let last = performance.now();
+    let lastEval = 0;
+    let budget = 0;
+    const loop = (now: number) => {
+      const sim = simRef.current!;
+      const rate = SPEEDS[speedRef.current];
+      budget += (Math.min(now - last, 100) / 1000) * rate.perSecond;
+      last = now;
+      const n = Math.min(Math.floor(budget), 500);
+      budget -= Math.floor(budget);
+      const rand = Math.random;
+      for (let i = 0; i < n; i++) {
+        if (rate.unit === "step") step(sim.env, sim.agent, rand);
+        else runEpisode(sim.env, sim.agent, rand);
+      }
+      if (n > 0 && now - lastEval > 200) {
+        lastEval = now;
+        sim.chance = successChance(
+          sim.env,
+          greedyPolicy(sim.agent.q, sim.env.states)
+        );
+        if (sim.best > 0 && sim.chance >= MASTERY * sim.best) {
+          sim.masteredAt = sim.agent.episodes;
+          setStopReason("mastered");
+          setRunning(false);
+        } else if (sim.agent.episodes >= EPISODE_CAP) {
+          setStopReason("cap");
+          setRunning(false);
+        }
+      }
+      rerender();
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [running, rerender]);
+
+  const sim = simRef.current;
+  const { lake, env, agent, best, reachable, chance } = sim;
+  const size = lake.size;
+
+  // ---- Editing the lake ----
+
+  const setCell = useCallback(
+    (idx: number, to: Cell) => {
+      const cur = simRef.current!;
+      const c = cur.lake.cells[idx];
+      if (c === "S" || c === "G" || c === to) return;
+      const cells = [...cur.lake.cells];
+      cells[idx] = to;
+      replaceSim(
+        makeSim({ ...cur.lake, cells }, cur.agent.variant, cur.agent, cur.env)
+      );
+    },
+    [replaceSim]
+  );
+
+  const paintRef = useRef<{ to: Cell; last: number } | null>(null);
+  const cellAt = (x: number, y: number) => {
+    const el = document.elementFromPoint(x, y)?.closest("[data-cell]");
+    if (!el) return null;
+    return Number(el.getAttribute("data-cell"));
+  };
+  const onPointerDown = (e: React.PointerEvent) => {
+    const idx = cellAt(e.clientX, e.clientY);
+    if (idx === null) return;
+    const c = simRef.current!.lake.cells[idx];
+    if (c === "S" || c === "G") return;
+    e.preventDefault();
+    const to: Cell = c === "H" ? "F" : "H";
+    paintRef.current = { to, last: idx };
+    setCell(idx, to);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const paint = paintRef.current;
+    if (!paint) return;
+    const idx = cellAt(e.clientX, e.clientY);
+    if (idx === null || idx === paint.last) return;
+    paint.last = idx;
+    setCell(idx, paint.to);
+  };
+  const endPaint = () => {
+    paintRef.current = null;
+  };
+
+  // Keyboard: arrow keys move between squares, Enter or Space toggles a hole.
+  const [focusIdx, setFocusIdx] = useState(1);
+  const cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onCellKey = (e: React.KeyboardEvent, idx: number) => {
+    const r = Math.floor(idx / size);
+    const c = idx % size;
+    let next = idx;
+    if (e.key === "ArrowLeft") next = r * size + Math.max(c - 1, 0);
+    else if (e.key === "ArrowRight")
+      next = r * size + Math.min(c + 1, size - 1);
+    else if (e.key === "ArrowUp") next = Math.max(r - 1, 0) * size + c;
+    else if (e.key === "ArrowDown") next = Math.min(r + 1, size - 1) * size + c;
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      setCell(idx, lake.cells[idx] === "H" ? "F" : "H");
+      return;
+    } else return;
+    e.preventDefault();
+    setFocusIdx(next);
+    cellRefs.current[next]?.focus();
+  };
+
+  // ---- Controls ----
+
+  const changeSize = (n: number) => {
+    setFocusIdx(1);
+    replaceSim(makeSim(lakeForSize(n), variant));
+  };
+  const changeVariant = (v: Variant) => {
+    setVariant(v);
+    replaceSim(makeSim(lake, v));
+  };
+  const toggleSlippery = () =>
+    replaceSim(makeSim({ ...lake, slippery: !lake.slippery }, variant));
+  const forget = () => replaceSim(makeSim(lake, variant));
+  const newLake = () =>
+    replaceSim(
+      makeSim(randomLake(size, 0.18, Math.random, lake.slippery), variant)
+    );
+  const clearHoles = () =>
+    replaceSim(makeSim(emptyLake(size, lake.slippery), variant));
+  const toggleRunning = () => {
+    if (!running && (stopReason || agent.episodes >= EPISODE_CAP)) {
+      // Starting again after it stopped on its own begins a fresh agent.
+      if (agent.episodes >= EPISODE_CAP || stopReason === "mastered") {
+        replaceSim(makeSim(lake, variant));
+      }
+    }
+    setStopReason(null);
+    setRunning((r) => !r);
+  };
+
+  // ---- What to draw ----
+
+  const policy = useMemo(
+    () => greedyPolicy(agent.q, env.states),
+    // agent.q changes in place; re-derive on every frame we render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [agent, env, agent.episodes, agent.t]
+  );
+  const stepping = running && speed === "steps";
+  const trail = stepping ? agent.trail : agent.lastTrail;
+  const trailSet = new Set(trail);
+  const agentAt = stepping
+    ? agent.state
+    : trail.length
+      ? trail[trail.length - 1]
+      : env.start;
+  const maxVisits = Math.max(1, ...Array.from(agent.visits));
+  const winRate = agent.recent.length
+    ? agent.recent.reduce((a, b) => a + b, 0) / agent.recent.length
+    : 0;
+  const hp = HYPERPARAMS[variant];
+  const canSlip = size <= MAX_SLIPPERY_SIZE;
+
+  let status: string;
+  if (!reachable) status = "No way from start to goal. Erase a hole.";
+  else if (stopReason === "mastered")
+    status = `Learned it in ${sim.masteredAt?.toLocaleString()} episodes. Draw more holes and train again.`;
+  else if (stopReason === "cap")
+    status =
+      agent.wins === 0
+        ? `Still no win after ${EPISODE_CAP.toLocaleString()} episodes.`
+        : `Stopped after ${EPISODE_CAP.toLocaleString()} episodes.`;
+  else if (running) status = "Training…";
+  else if (agent.episodes === 0)
+    status = "Draw holes on the ice, then press Train.";
+  else status = "Paused.";
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+        {/* Lake */}
+        <div className="w-full sm:max-w-[440px]">
+          <div
+            role="grid"
+            aria-label={`Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`}
+            className="grid touch-none gap-[2px] rounded-xl border border-stone-200 bg-stone-200 p-[2px] select-none dark:border-stone-800 dark:bg-stone-800"
+            style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endPaint}
+            onPointerCancel={endPaint}
+            onPointerLeave={endPaint}
+          >
+            {lake.cells.map((cell, idx) => {
+              const visited = agent.visits[idx] > 0;
+              const tint = visited
+                ? 0.15 +
+                  0.5 * (Math.log1p(agent.visits[idx]) / Math.log1p(maxVisits))
+                : 0;
+              const onTrail = trailSet.has(idx) && cell !== "H";
+              const label =
+                cell === "S"
+                  ? "Start"
+                  : cell === "G"
+                    ? "Goal"
+                    : cell === "H"
+                      ? "Hole"
+                      : visited
+                        ? `Ice, agent goes ${ACTIONS[policy[idx]]}`
+                        : "Ice";
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  role="gridcell"
+                  data-cell={idx}
+                  ref={(el) => {
+                    cellRefs.current[idx] = el;
+                  }}
+                  tabIndex={idx === focusIdx ? 0 : -1}
+                  aria-label={label}
+                  onKeyDown={(e) => onCellKey(e, idx)}
+                  onFocus={() => setFocusIdx(idx)}
+                  className={cn(
+                    "relative flex aspect-square items-center justify-center overflow-hidden rounded-[3px] text-[10px] font-bold focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-orange-500",
+                    cell === "H"
+                      ? "cursor-pointer bg-stone-900 dark:bg-black"
+                      : cell === "G"
+                        ? "bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
+                        : cell === "S"
+                          ? "bg-sky-200 text-sky-900 dark:bg-sky-900 dark:text-sky-100"
+                          : "cursor-pointer bg-sky-50 dark:bg-sky-950/60"
+                  )}
+                >
+                  {cell === "F" && visited && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 bg-sky-300 dark:bg-sky-700"
+                      style={{ opacity: tint }}
+                    />
+                  )}
+                  {cell === "H" && (
+                    <span
+                      aria-hidden
+                      className="h-3/5 w-3/5 rounded-full bg-gradient-to-br from-stone-700 to-stone-950 dark:from-stone-800 dark:to-black"
+                    />
+                  )}
+                  {cell === "S" && <span aria-hidden>S</span>}
+                  {cell === "G" && <FlagIcon />}
+                  {cell === "F" && visited && (
+                    <ArrowIcon action={policy[idx]} />
+                  )}
+                  {onTrail && idx !== agentAt && (
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute h-[18%] w-[18%] rounded-full",
+                        stepping || !agent.lastWon
+                          ? "bg-orange-400/80"
+                          : "bg-emerald-500/80"
+                      )}
+                    />
+                  )}
+                  {idx === agentAt && (agent.episodes > 0 || stepping) && (
+                    <span
+                      aria-hidden
+                      className="absolute h-1/2 w-1/2 rounded-full bg-orange-500 shadow ring-2 ring-white dark:ring-stone-900"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <p
+            className="mt-2 min-h-[1.25rem] text-sm text-stone-600 dark:text-stone-400"
+            aria-live="polite"
+          >
+            {status}
+          </p>
+        </div>
+
+        {/* Controls */}
+        <div className="flex w-full flex-col gap-4 sm:w-56">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={toggleRunning}
+              disabled={!reachable}
+              className="flex-1 rounded-full bg-stone-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-stone-700 disabled:opacity-40 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
+            >
+              {running
+                ? "Pause"
+                : agent.episodes > 0 && !stopReason
+                  ? "Resume"
+                  : "Train"}
+            </button>
+            <button
+              type="button"
+              onClick={forget}
+              className="rounded-full border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-900"
+            >
+              Forget
+            </button>
+          </div>
+
+          <Segmented
+            label="Speed"
+            value={speed}
+            onChange={(v) => setSpeed(v as Speed)}
+            options={Object.entries(SPEEDS).map(([k, v]) => ({
+              value: k,
+              label: v.label,
+            }))}
+          />
+
+          <Segmented
+            label="Size"
+            value={String(size)}
+            onChange={(v) => changeSize(Number(v))}
+            options={SIZES.map((n) => ({ value: String(n), label: `${n}` }))}
+          />
+
+          <Segmented
+            label="Ice"
+            value={lake.slippery ? "slippery" : "solid"}
+            onChange={(v) => {
+              if ((v === "slippery") !== lake.slippery) toggleSlippery();
+            }}
+            options={[
+              { value: "solid", label: "Solid" },
+              { value: "slippery", label: "Slippery", disabled: !canSlip },
+            ]}
+            hint={
+              canSlip
+                ? lake.slippery
+                  ? "Each move goes the intended way a third of the time."
+                  : undefined
+                : `Slippery ice is for ${MAX_SLIPPERY_SIZE}x${MAX_SLIPPERY_SIZE} and smaller.`
+            }
+          />
+
+          <Segmented
+            label="Agent"
+            value={variant}
+            onChange={(v) => changeVariant(v as Variant)}
+            options={[
+              { value: "fixed", label: "Fixed" },
+              { value: "original", label: "2021 as written" },
+            ]}
+          />
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={newLake}
+              className="flex-1 rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-900"
+            >
+              Random lake
+            </button>
+            <button
+              type="button"
+              onClick={clearHoles}
+              className="flex-1 rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-900"
+            >
+              Clear holes
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Episodes" value={agent.episodes.toLocaleString()} />
+        <Stat
+          label="Wins, last 100"
+          value={agent.recent.length ? pct(winRate) : "–"}
+        />
+        <Stat
+          label="First win"
+          value={agent.firstWin ? `#${agent.firstWin.toLocaleString()}` : "–"}
+        />
+        <Stat
+          label="Odds now"
+          value={reachable ? pct(chance) : "–"}
+          note={
+            reachable && lake.slippery
+              ? `best possible ${pct(best)}`
+              : undefined
+          }
+        />
+      </dl>
+
+      <p className="font-mono text-xs text-stone-500 dark:text-stone-500">
+        α {hp.alpha} · γ {hp.gamma} · ε {hp.epsilon} · Q starts at {hp.initialQ}{" "}
+        · ties {hp.randomTieBreak ? "random" : "go to the first action"}
+      </p>
+    </div>
+  );
+}
+
+function Segmented({
+  label,
+  value,
+  options,
+  onChange,
+  hint,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string; disabled?: boolean }[];
+  onChange: (v: string) => void;
+  hint?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label}>
+      <div className="mb-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+        {label}
+      </div>
+      <div className="flex rounded-full border border-stone-200 bg-stone-100 p-0.5 dark:border-stone-800 dark:bg-stone-900">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={o.value === value}
+            disabled={o.disabled}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "flex-1 rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-40",
+              o.value === value
+                ? "bg-white text-stone-900 shadow-sm dark:bg-stone-700 dark:text-white"
+                : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white"
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {hint && (
+        <p className="mt-1 text-[11px] leading-snug text-stone-500">{hint}</p>
+      )}
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 dark:border-stone-800 dark:bg-stone-950">
+      <dt className="text-[11px] text-stone-500">{label}</dt>
+      <dd className="font-mono text-lg font-semibold text-stone-900 tabular-nums dark:text-stone-100">
+        {value}
+      </dd>
+      {note && <dd className="text-[11px] text-stone-500">{note}</dd>}
+    </div>
+  );
+}
+
+const ROTATION = [180, 90, 0, 270]; // left, down, right, up
+
+function ArrowIcon({ action }: { action: number }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      className="relative h-1/2 w-1/2 text-sky-800/60 dark:text-sky-200/60"
+      style={{ transform: `rotate(${ROTATION[action]}deg)` }}
+    >
+      <path
+        d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function FlagIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className="h-3/5 w-3/5">
+      <path
+        d="M4 2v12"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path d="M4.5 2.5h7l-2 2.75 2 2.75h-7z" fill="currentColor" />
+    </svg>
+  );
+}

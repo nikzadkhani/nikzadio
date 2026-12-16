@@ -1,0 +1,115 @@
+import { describe, it, expect } from "vitest";
+import {
+  CLASSIC_4,
+  CLASSIC_8,
+  adaptAgent,
+  buildEnv,
+  createAgent,
+  emptyLake,
+  goalReachable,
+  greedyPolicy,
+  lakeFromRows,
+  mulberry32,
+  randomLake,
+  runEpisode,
+  successChance,
+  type Variant,
+} from "./q-learning";
+
+function trainUntilMastered(
+  rows: string[],
+  slippery: boolean,
+  variant: Variant,
+  maxEpisodes: number,
+  seed = 1
+) {
+  const env = buildEnv(lakeFromRows(rows, slippery));
+  const agent = createAgent(env, variant);
+  const rand = mulberry32(seed);
+  const best = successChance(env);
+  for (let ep = 1; ep <= maxEpisodes; ep++) {
+    runEpisode(env, agent, rand);
+    if (ep % 25 === 0) {
+      const chance = successChance(env, greedyPolicy(agent.q, env.states));
+      if (chance >= 0.9 * best) return { mastered: ep, agent };
+    }
+  }
+  return { mastered: null, agent };
+}
+
+describe("Frozen Lake environment", () => {
+  it("knows the best possible chance on Gym's slippery 4x4", () => {
+    const best = successChance(buildEnv(lakeFromRows(CLASSIC_4, true)));
+    expect(best).toBeGreaterThan(0.7);
+    expect(best).toBeLessThan(0.8);
+  });
+
+  it("gives a perfect agent a sure win on solid ice", () => {
+    expect(successChance(buildEnv(lakeFromRows(CLASSIC_8)))).toBe(1);
+  });
+
+  it("spots a goal walled off by holes", () => {
+    const lake = lakeFromRows(["SFH", "FHF", "HFG"]);
+    expect(goalReachable(lake)).toBe(false);
+    expect(goalReachable(lakeFromRows(CLASSIC_8))).toBe(true);
+  });
+
+  it("only makes random lakes that can be solved", () => {
+    const rand = mulberry32(3);
+    for (let i = 0; i < 50; i++) {
+      expect(goalReachable(randomLake(10, 0.3, rand))).toBe(true);
+    }
+  });
+});
+
+describe("Q-learning agent", () => {
+  it("masters solid classic 8x8 with the fix", () => {
+    const { mastered } = trainUntilMastered(CLASSIC_8, false, "fixed", 2000);
+    expect(mastered).not.toBeNull();
+    expect(mastered!).toBeLessThan(1000);
+  });
+
+  it("never wins on solid ice with the 2021 code as written", () => {
+    const { mastered, agent } = trainUntilMastered(
+      CLASSIC_8,
+      false,
+      "original",
+      1000
+    );
+    expect(mastered).toBeNull();
+    expect(agent.wins).toBe(0);
+  });
+
+  it("learns slippery 4x4 with the fix", () => {
+    const { mastered } = trainUntilMastered(CLASSIC_4, true, "fixed", 20000);
+    expect(mastered).not.toBeNull();
+  });
+
+  it("masters visitor-style solid lakes up to 12x12", () => {
+    const rand = mulberry32(7);
+    for (let i = 0; i < 10; i++) {
+      const lake = randomLake(12, 0.2, rand);
+      const rows = Array.from({ length: 12 }, (_, r) =>
+        lake.cells.slice(r * 12, r * 12 + 12).join("")
+      );
+      const { mastered } = trainUntilMastered(rows, false, "fixed", 5000, i);
+      expect(mastered).not.toBeNull();
+    }
+  });
+
+  it("keeps learning after a hole is drawn", () => {
+    const lake = emptyLake(6);
+    const env = buildEnv(lake);
+    const agent = createAgent(env, "fixed");
+    const rand = mulberry32(5);
+    for (let i = 0; i < 300; i++) runEpisode(env, agent, rand);
+    lake.cells[7] = "H";
+    const env2 = buildEnv({ ...lake, cells: [...lake.cells] });
+    const adapted = adaptAgent(agent, env, env2);
+    expect(adapted.state).toBe(env2.start);
+    expect(Array.from(adapted.q.slice(7 * 4, 7 * 4 + 4))).toEqual([0, 0, 0, 0]);
+    for (let i = 0; i < 2000; i++) runEpisode(env2, adapted, rand);
+    const chance = successChance(env2, greedyPolicy(adapted.q, env2.states));
+    expect(chance).toBe(1);
+  });
+});
