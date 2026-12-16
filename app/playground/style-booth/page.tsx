@@ -5,7 +5,7 @@ import { StyleBooth } from "@/features/style-booth";
 export const metadata: Metadata = {
   title: "Style booth",
   description:
-    "Repaint a photo in the style of a famous painting, or of any picture you choose.",
+    "Repaint a photo in the style of a famous painting or any picture you choose, or redraw it in a few colors.",
   alternates: { canonical: "/playground/style-booth" },
 };
 
@@ -17,7 +17,8 @@ export default function StyleBoothPage() {
       lede={
         <p>
           Pick a photo and a style, and a small neural network repaints the
-          photo to match. No photo handy? Try it on me.
+          photo to match. Switch to Colors to redraw it with as few colors as
+          you like. No photo handy? Try it on me.
         </p>
       }
       notes={
@@ -28,6 +29,16 @@ export default function StyleBoothPage() {
             blends those numbers with your photo&apos;s own, so lower values
             keep more of the original. It all runs in your browser with
             TensorFlow.js.
+          </p>
+          <p>
+            Colors uses k-means clustering. It starts with a few colors picked
+            from the photo, sorts every pixel to the closest one, moves each
+            color to the average of its pixels, and repeats until they settle.
+            Then each pixel is redrawn in its color. A photo normally stores 24
+            bits for every pixel. With 8 colors, each pixel only has to say
+            which of the 8 it is, which takes 3 bits, so the picture shrinks to
+            about an eighth of its size. That is the idea behind image
+            compression by color quantization.
           </p>
           <p className="text-xs leading-relaxed text-stone-500 dark:text-stone-400">
             Model: arbitrary image stylization by Ghiasi et al. (Magenta), in
