@@ -1,3 +1,4 @@
+import { MODEL } from "../model";
 import { readFileSync } from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
@@ -7,10 +8,10 @@ import { encodePlanes } from "../encode";
 import { RATING_PLANE, gameFens, moveProbabilities, pickMove } from "../bot";
 import { POLICY_INDEX } from "../policy-index";
 
-const MODEL =
+const MODEL_PATH =
   process.env.MAIA_MODEL ??
-  path.join(__dirname, "../../../public/chess/khanini17.bin");
-const buf = readFileSync(MODEL);
+  path.join(__dirname, "../../../public/chess", MODEL.file);
+const buf = readFileSync(MODEL_PATH);
 const net = parseMaia(
   buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
 );

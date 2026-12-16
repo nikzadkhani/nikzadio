@@ -1,3 +1,4 @@
+import { MODEL } from "@/lib/chess/model";
 import {
   act,
   fireEvent,
@@ -11,13 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
 import { ChessGame, outcomeOf } from "./chess-game";
 
-const MODEL = readFileSync(
-  path.join(__dirname, "../../../public/chess/khanini17.bin")
+const MODEL_BYTES = readFileSync(
+  path.join(__dirname, "../../../public/chess", MODEL.file)
 );
 
 function serveModel(ok = true) {
   const f = vi.fn(async () =>
-    ok ? new Response(MODEL) : new Response("nope", { status: 500 })
+    ok ? new Response(MODEL_BYTES) : new Response("nope", { status: 500 })
   );
   vi.stubGlobal("fetch", f);
   return f;

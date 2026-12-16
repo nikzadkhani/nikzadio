@@ -2,37 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseMaia, runMaia, type MaiaNet } from "./maia";
+import { MODEL, MODEL_URL } from "./model";
+import { loadModelBytes } from "./model-cache";
 
-export const MODEL_URL = "/chess/khanini17.bin";
+export { MODEL_URL };
+
 export type ModelStatus = "loading" | "ready" | "error";
-/** Size of public/chess/khanini17.bin, for progress when the response has no length. */
-export const MODEL_BYTES = 1_205_380;
-
-/** Read a response body while reporting how many bytes have arrived. */
-async function readWithProgress(
-  res: Response,
-  onBytes: (n: number) => void
-): Promise<ArrayBuffer> {
-  if (!res.body || typeof res.body.getReader !== "function")
-    return res.arrayBuffer();
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    total += value.length;
-    onBytes(total);
-  }
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    out.set(c, off);
-    off += c.length;
-  }
-  return out.buffer;
-}
 
 /**
  * Downloads and parses the chess net once. `evaluate` returns its 1858 logits for a
@@ -49,14 +24,13 @@ export function useMaia() {
     let cancelled = false;
     setStatus("loading");
     setLoaded(0);
-    fetch(MODEL_URL)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return readWithProgress(res, (n) => !cancelled && setLoaded(n));
-      })
-      .then((buf) => {
+    loadModelBytes(MODEL_URL, {
+      onBytes: (n) => !cancelled && setLoaded(n),
+      expectedBytes: MODEL.bytes,
+    })
+      .then(({ bytes }) => {
         if (cancelled) return;
-        net.current = parseMaia(buf);
+        net.current = parseMaia(bytes);
         setStatus("ready");
       })
       .catch(() => {
@@ -83,5 +57,5 @@ export function useMaia() {
   );
 
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
-  return { status, evaluate, retry, loaded, total: MODEL_BYTES };
+  return { status, evaluate, retry, loaded, total: MODEL.bytes };
 }
