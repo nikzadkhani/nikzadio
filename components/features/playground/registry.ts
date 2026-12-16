@@ -59,7 +59,7 @@ export const experiments: Experiment[] = [
     blurb:
       "The site as plain text in your terminal, plus a Wordle you play with curl against a solver.",
     art: "terminal",
-    live: false,
+    live: true,
   },
 ];
 
