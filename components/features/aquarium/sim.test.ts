@@ -89,6 +89,14 @@ describe("tank rules", () => {
     expect(w.fish.every(finite) && w.sharks.every(finite)).toBe(true);
   });
 
+  it("nobody is caught in the first 20 seconds, so a visitor sees the fish first", () => {
+    for (const seed of [1, 2, 3, 11, 2021]) {
+      const w = createWorld({ seed });
+      run(w, 60 * 20);
+      expect(w.stats.caught).toBe(0);
+    }
+  });
+
   it("a calm shark never catches anything", () => {
     const w = createWorld({ seed: 11 });
     w.calm = true;

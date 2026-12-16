@@ -100,8 +100,8 @@ const FOOD_SAND_TICKS = 900; // 15 s on the sand
 const SEE_FOOD = 6; // fish notice food anywhere in the tank
 const EAT_RADIUS = 0.09;
 const BITE_RADIUS = 0.3;
-const HUNT_AFTER = 6; // s before the first hunt
-const REST_AFTER_CATCH = 10; // s
+const HUNT_AFTER = 20; // s before the first hunt: let people watch the fish first
+const REST_AFTER_CATCH = 25; // s: a calm tank, with a hunt now and then
 const SPAWN_CHANCE = 1 / 240; // per tick while below the target
 
 export function mulberry32(seed: number): () => number {

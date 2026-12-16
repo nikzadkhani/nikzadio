@@ -163,7 +163,7 @@ export function kelp(
     gl.push();
     gl.translate(0, segLen * 0.5, 0);
     const w = 1 - (i / segments) * 0.55;
-    gl.scale(0.09 * w, segLen * 0.62, 0.03 * w + 0.01);
+    gl.scale(0.09 * w, segLen * 0.78, 0.03 * w + 0.01); // overlap so the blade reads as one leaf, not beads
     p.sphere(1, 10, 8);
     gl.pop();
     gl.translate(0, segLen, 0);

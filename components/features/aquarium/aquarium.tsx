@@ -370,6 +370,9 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
   // ---------- feeding ----------
   const dropAt = useCallback((x: number, y: number) => {
     feed(worldRef.current, x, y);
+    // count the feed now rather than at the next 500 ms stats tick
+    const fed = worldRef.current.stats.fed;
+    setStats((s) => ({ ...s, fed }));
     setAnnounce(
       `Food dropped. ${worldRef.current.fish.length} fish in the tank.`
     );
@@ -542,9 +545,8 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             {!failed && (
               <>
                 {simple && (
-                  <p className="pointer-events-none absolute right-3 bottom-3 left-3 text-center text-[11px] text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">
-                    This browser has no WebGL, so you&apos;re seeing a simpler
-                    drawing with flat lighting.
+                  <p className="pointer-events-none absolute bottom-3 left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white backdrop-blur-sm">
+                    No WebGL here, so this is a simpler drawing
                   </p>
                 )}
                 <div className="absolute top-3 left-3">
