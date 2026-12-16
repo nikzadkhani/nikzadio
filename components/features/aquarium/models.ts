@@ -25,16 +25,6 @@ export function fishHead(gl: MatrixStack, p: Primitives): void {
   gl.pop();
 }
 
-/** new: two small eyes, set just inside the 0.32 x 0.4 x 0.6 head ellipsoid */
-export function fishEyes(gl: MatrixStack, p: Primitives): void {
-  for (const side of [-1, 1]) {
-    gl.push();
-    gl.translate(side * 0.25, 0.1, 0.32);
-    p.sphere(0.075, 10, 8);
-    gl.pop();
-  }
-}
-
 export function fishTail(gl: MatrixStack, p: Primitives): void {
   const BODY_RADIUS = 0.4;
   const TAIL_LENGTH = 1;
@@ -140,33 +130,5 @@ export function pellet(gl: MatrixStack, p: Primitives): void {
   gl.push();
   gl.scale(0.8, 0.7, 0.8);
   p.sphere(FOOD_RADIUS * 1.3, 12, 10);
-  gl.pop();
-}
-
-/**
- * new: a kelp blade as a chain of segments, each one a child of the last.
- * Every segment is "move up one segment, bend a little, draw a leaf", so the
- * bends add up along the blade: the same hierarchy idea as the fish.
- */
-export function kelp(
-  gl: MatrixStack,
-  p: Primitives,
-  segments: number,
-  segLen: number,
-  bend: (i: number) => [number, number]
-): void {
-  gl.push();
-  for (let i = 0; i < segments; i++) {
-    const [bx, bz] = bend(i);
-    gl.rotate(bz, 0, 0, 1);
-    gl.rotate(bx, 1, 0, 0);
-    gl.push();
-    gl.translate(0, segLen * 0.5, 0);
-    const w = 1 - (i / segments) * 0.55;
-    gl.scale(0.09 * w, segLen * 0.78, 0.03 * w + 0.01); // overlap so the blade reads as one leaf, not beads
-    p.sphere(1, 10, 8);
-    gl.pop();
-    gl.translate(0, segLen, 0);
-  }
   gl.pop();
 }

@@ -6,28 +6,15 @@
  * Flat shading and no caustics, but the same fish, camera, looks and divider.
  */
 import { identity, MatrixStack, transformPoint, type Mat4 } from "./matrix";
-import {
-  fishEyes,
-  fishHead,
-  fishTail,
-  FOOD_RADIUS,
-  foodModel2021,
-  kelp,
-  pellet,
-  sharkHead,
-  sharkTail,
-  type Primitives,
-} from "./models";
 import type { Look, RGB } from "./looks";
 import type { World } from "./sim";
+import { type Painter, drawScene } from "./creatures";
 import {
+  BUBBLES,
   computeCamera,
   duneHeight,
   floorY,
-  FOOD_SCALE,
-  KELP,
   pickPlane,
-  placeBody,
   type Renderer,
   type RenderView,
 } from "./renderer";
@@ -82,14 +69,17 @@ function unitCone(sl: number): UnitMesh {
 
 const MAX_TRIS = 12000;
 
+/** triangles drawn in the last pass, for tests */
+export let lastTriangles = 0;
+
 export function createRenderer2D(
   canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D
 ): Renderer {
   const meshes = new Map<string, UnitMesh>();
   const sphere = (sl: number, st: number) => {
-    const s = Math.max(5, Math.min(sl, 10)),
-      k = Math.max(4, Math.min(st, 7));
+    const s = Math.max(4, Math.min(sl, 10)),
+      k = Math.max(3, Math.min(st, 7));
     const key = `s${s}x${k}`;
     let m = meshes.get(key);
     if (!m) meshes.set(key, (m = unitSphere(s, k)));
@@ -285,7 +275,13 @@ export function createRenderer2D(
     }
   };
 
-  const prim: Primitives = {
+  const prim: Painter = {
+    lod: 0,
+    color(c, g = 0, b = 0) {
+      col = c;
+      glow = g;
+      belly = b;
+    },
     sphere(r, sl, st) {
       emit(sphere(sl, st), r, r, r);
     },
@@ -328,6 +324,7 @@ export function createRenderer2D(
       }
     }
     drawCalls += count;
+    lastTriangles = count;
     count = 0;
   };
 
@@ -392,7 +389,7 @@ export function createRenderer2D(
     for (let j = 0; j <= NZ; j++)
       for (let i = 0; i <= NX; i++) {
         const x = -7 + (14 * i) / NX,
-          z = -6 + (9.5 * j) / NZ;
+          z = -6 + (13 * j) / NZ;
         p.push(x, duneHeight(x, z), z);
       }
     for (let j = 0; j < NZ; j++)
@@ -491,10 +488,10 @@ export function createRenderer2D(
       drawCalls++;
     };
     for (const f of world.fish)
-      if (visible(f.x, fy, f.z, 0.3)) blob(f.x, f.y, f.z, 0.22);
+      if (visible(f.x, fy, f.z, f.s * 2)) blob(f.x, f.y, f.z, f.s * 1.3);
     if (world.sharkOn)
       for (const s of world.sharks)
-        if (visible(s.x, fy, s.z, 1)) blob(s.x, s.y, s.z, 0.75);
+        if (visible(s.x, fy, s.z, 1)) blob(s.x, s.y, s.z, s.s * 1.8);
   };
 
   const points = (world: World, t: number) => {
@@ -526,7 +523,8 @@ export function createRenderer2D(
     if (look.bubbles) {
       const H = b.y * 2 + 0.4;
       for (let i = 0; i < 28; i++) {
-        const src = KELP[i % KELP.length];
+        const srcs = BUBBLES[world.theme];
+        const src = srcs[i % srcs.length];
         const v = 0.25 + ((i * 0.37) % 0.3);
         dot(
           src[0] + Math.sin(t * 1.3 + i) * 0.06 + ((i * 0.13) % 0.2),
@@ -551,7 +549,7 @@ export function createRenderer2D(
           sz * (b.z + 1.2) + Math.cos(t * 0.09 + i) * 0.3,
           0.018 + (i % 4) * 0.006,
           look.motes,
-          look.id === "abyss" ? 0.85 : 0.45,
+          look.id === "deep" ? 0.85 : 0.45,
           false
         );
       }
@@ -577,86 +575,20 @@ export function createRenderer2D(
     floor(world);
     shadows(world);
 
-    stack.loadIdentity();
     alpha = 1;
-    belly = 0;
-    glow = 0;
-    const fy = floorY(world);
-    if (lk.kelp) {
-      col = lk.kelp;
-      for (const [kx, kz, n, ph] of KELP) {
-        if (!visible(kx, fy + n * 0.11, kz, n * 0.13)) continue;
-        stack.push();
-        stack.translate(kx, fy + duneHeight(kx, kz) - 0.02, kz);
-        kelp(stack, prim, n, 0.22, (i) => [
-          Math.sin(t * 0.7 + ph + i * 0.45) * 3.5,
-          Math.sin(t * 0.55 + ph * 1.3 + i * 0.4) * 5 + (kx > 0 ? -2 : 2),
-        ]);
-        stack.pop();
-      }
-    }
-
-    col = lk.food;
-    glow = lk.foodGlow;
-    for (const o of world.food) {
-      if (!visible(o.x, o.y, o.z, 0.1)) continue;
-      stack.push();
-      stack.translate(o.x, o.y, o.z);
-      stack.rotate(o.spin, 0, 1, 0);
-      stack.scale(FOOD_SCALE, FOOD_SCALE, FOOD_SCALE);
-      if (lk.id === "2021") {
-        stack.translate(0, -FOOD_RADIUS * 1.5, 0);
-        foodModel2021(stack, prim);
-      } else pellet(stack, prim);
-      stack.pop();
-    }
-
-    for (const f of world.fish) {
-      if (!visible(f.x, f.y, f.z, 0.3)) continue;
-      col = lk.fish[f.tone % lk.fish.length];
-      glow = lk.glow * Math.min(1, f.glow + (f.id === watchedId ? 0.45 : 0));
-      belly = lk.belly;
-      stack.push();
-      placeBody(stack, f);
-      if (f.id === world.watchedId) {
+    drawScene({
+      world,
+      look: lk,
+      t,
+      stack,
+      p: prim,
+      visible,
+      highlight: watchedId,
+      onWatched(m) {
         watchedMatrix = watchedMatrix ?? new Float32Array(16);
-        watchedMatrix.set(stack.current);
-      }
-      fishHead(stack, prim);
-      stack.push();
-      stack.rotate(f.tailAy, 0, 1, 0);
-      stack.rotate(f.tailAy * 0.5, 0, 0, 1);
-      fishTail(stack, prim);
-      stack.pop();
-      if (lk.eyes) {
-        belly = 0;
-        col = lk.eyes;
-        glow = lk.id === "abyss" ? 0.8 : 0;
-        fishEyes(stack, prim);
-      }
-      stack.pop();
-    }
-    belly = 0;
-    glow = 0;
-
-    if (world.sharkOn) {
-      col = lk.shark;
-      for (const s of world.sharks) {
-        if (!visible(s.x, s.y, s.z, 1.3)) continue;
-        stack.push();
-        placeBody(stack, s);
-        stack.push();
-        stack.rotate(s.headAy, 0, 1, 0);
-        sharkHead(stack, prim);
-        stack.pop();
-        stack.push();
-        stack.rotate(s.tailAy, 0, 1, 0);
-        stack.rotate(s.tailAy * 0.5, 0, 0, 1);
-        sharkTail(stack, prim);
-        stack.pop();
-        stack.pop();
-      }
-    }
+        watchedMatrix.set(m);
+      },
+    });
     flush(true);
     tankEdges(world, true);
     points(world, t);

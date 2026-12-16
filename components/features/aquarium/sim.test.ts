@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_FOOD,
+  SCENERY,
+  THEMES,
+  THEME_IDS,
+  bellSqueeze,
   createWorld,
   face,
   feed,
@@ -153,5 +157,78 @@ describe("tank rules", () => {
       if (w.fish.length)
         expect(w.fish.some((f) => f.id === w.watchedId)).toBe(true);
     }
+  });
+});
+
+describe("themes", () => {
+  it("each theme fills the tank with its own animals, and they all stay inside", () => {
+    for (const theme of THEME_IDS) {
+      const w = createWorld({ seed: 3, theme });
+      const want = THEMES[theme].animals.reduce((n, [, k]) => n + k, 0);
+      expect(w.fish.length, theme).toBe(want);
+      for (let i = 0; i < 60 * 60; i++) {
+        step(w);
+        if (i % 120 === 0) feed(w, Math.cos(i) * 2, 0.5);
+      }
+      for (const f of [...w.fish, ...w.sharks]) {
+        expect(finite(f), theme).toBe(true);
+        expect(Math.abs(f.x)).toBeLessThanOrEqual(w.box.x);
+        expect(Math.abs(f.y)).toBeLessThanOrEqual(w.box.y);
+        expect(Math.abs(f.z)).toBeLessThanOrEqual(w.box.z);
+      }
+      const kinds = new Set(w.fish.map((f) => f.species));
+      for (const [id] of THEMES[theme].animals)
+        expect(kinds.has(id)).toBe(true);
+    }
+  });
+
+  it("the deep sea has no shark, and the leopard shark leaves the fish alone", () => {
+    expect(createWorld({ theme: "deep" }).sharks.length).toBe(0);
+    const w = createWorld({ seed: 2, theme: "kelp" });
+    expect(w.sharks[0].species).toBe("leopard");
+    run(w, 60 * 120);
+    expect(w.stats.caught).toBe(0);
+    // it keeps near the sand
+    expect(w.sharks[0].y).toBeLessThan(-w.box.y + 0.8);
+  });
+
+  it("clownfish stay close to their anemone", () => {
+    const w = createWorld({ seed: 4, theme: "reef" });
+    const [ax, az] = SCENERY.reef.anemone;
+    w.sharkOn = false;
+    run(w, 60 * 60);
+    for (const f of w.fish.filter((f) => f.species === "clownfish"))
+      expect(Math.hypot(f.x - ax, f.z - az)).toBeLessThan(1.4);
+  });
+
+  it("topsmelt keep together as a school", () => {
+    const w = createWorld({ seed: 6, theme: "kelp" });
+    run(w, 60 * 45);
+    const s = w.fish.filter((f) => f.species === "topsmelt");
+    const cx = s.reduce((a, f) => a + f.x, 0) / s.length,
+      cy = s.reduce((a, f) => a + f.y, 0) / s.length,
+      cz = s.reduce((a, f) => a + f.z, 0) / s.length;
+    const spread =
+      s.reduce((a, f) => a + Math.hypot(f.x - cx, f.y - cy, f.z - cz), 0) /
+      s.length;
+    expect(spread).toBeLessThan(1.6);
+  });
+
+  it("a jellyfish rises while its bell squeezes and drifts down between", () => {
+    const w = createWorld({ seed: 8, theme: "deep" });
+    run(w, 120);
+    const j = w.fish.find((f) => f.species === "jelly")!;
+    let up = 0,
+      down = 0;
+    for (let i = 0; i < 60 * 20; i++) {
+      const y0 = j.y,
+        sq = bellSqueeze(j.phase);
+      step(w);
+      if (Math.abs(j.y) > w.box.y - 0.3) continue; // near the glass the walls push back
+      if (sq > 0.5) up += j.y - y0;
+      else if (sq === 0) down += j.y - y0;
+    }
+    expect(up).toBeGreaterThan(0);
+    expect(down).toBeLessThan(0);
   });
 });
