@@ -157,13 +157,7 @@ export function WordleLab({
               <StatChip
                 label="Fewest"
                 tone="good"
-                value={
-                  games
-                    ? Math.min(
-                        ...STRATEGIES.map(({ id }) => games[id].steps.length)
-                      )
-                    : "–"
-                }
+                value={fewestSoFar(games, turn) ?? "–"}
               />
             </div>
           </div>
@@ -173,7 +167,7 @@ export function WordleLab({
           )}
 
           {games && (
-            <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
+            <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
               <Race
                 games={games}
                 turn={turn}
@@ -187,6 +181,8 @@ export function WordleLab({
               />
             </div>
           )}
+          {/* Room for the dock, which overlaps the stage's bottom edge. */}
+          <div aria-hidden className="h-6" />
         </Stage>
         <Dock label="Replay controls">
           <DockButton
@@ -295,6 +291,18 @@ function marks(pattern: number): string[] {
     pattern = Math.floor(pattern / 3);
   }
   return out;
+}
+
+/** The fewest guesses among games that have finished by this turn. */
+function fewestSoFar(
+  games: Record<StrategyId, Game> | null,
+  turn: number | null
+): number | null {
+  if (!games) return null;
+  const done = STRATEGIES.map(({ id }) => games[id].steps.length).filter(
+    (n) => turn === null || n <= turn
+  );
+  return done.length ? Math.min(...done) : null;
 }
 
 function shown(game: Game, turn: number | null) {
@@ -411,7 +419,8 @@ function Board({
 }) {
   const steps = shown(game, turn);
   return (
-    <div aria-live="polite">
+    // Tall enough for six guesses, so the stage doesn't grow during a replay.
+    <div aria-live="polite" className="min-h-[15rem]">
       <p className="mb-3 text-sm font-semibold text-stone-900 dark:text-stone-50">
         {name}
       </p>
@@ -437,7 +446,7 @@ function Board({
                   </span>
                 ))}
               </span>
-              <span className="font-mono text-xs text-stone-500 tabular-nums dark:text-stone-400">
+              <span className="font-mono text-xs whitespace-nowrap text-stone-500 tabular-nums dark:text-stone-400">
                 {step.pattern === ALL_GREEN
                   ? "solved"
                   : `${step.left.toLocaleString()} left`}
@@ -618,5 +627,6 @@ function Leaderboard({
 
 function formatShare(x: number): string {
   if (x === 1) return "100%";
-  return `${(Math.floor(x * 1000) / 10).toFixed(1)}%`;
+  // Never round a miss up to 100%.
+  return `${Math.min(99.9, Math.round(x * 1000) / 10).toFixed(1)}%`;
 }
