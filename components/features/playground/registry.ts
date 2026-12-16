@@ -45,11 +45,11 @@ export const experiments: Experiment[] = [
   {
     slug: "aquarium",
     title: "Aquarium",
-    eyebrow: "Matrix math · 3D",
+    eyebrow: "3D graphics",
     blurb:
-      "A calm 3D tank of fish that school and chase food, all moved by matrix math.",
+      "A 3D fish tank with a reef, a kelp forest and a deep sea. Tap the water to feed the fish.",
     art: "tank",
-    live: false,
+    live: true,
   },
 
   {
