@@ -7,7 +7,7 @@ vi.mock("./engine", () => ({
   loadNets: (...args: unknown[]) => loadNets(...args),
 }));
 
-import { StyleBooth } from "./style-booth";
+import { StyleBooth, isHeic, shrink } from "./style-booth";
 
 afterEach(() => {
   cleanup();
@@ -96,5 +96,37 @@ describe("StyleBooth", () => {
     render(<StyleBooth />);
     const upload = screen.getByText("Upload");
     expect(upload.parentElement?.className).toMatch(/flex-wrap/);
+  });
+});
+
+describe("shrink", () => {
+  it("scales a 48MP photo down to 2048 on its long side and frees it", () => {
+    const drawImage = vi.fn();
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockImplementation(() => ({ drawImage }) as never);
+    const close = vi.fn();
+    const pic = shrink({
+      source: { close } as unknown as ImageBitmap,
+      width: 8064,
+      height: 6048,
+    });
+    expect([pic.width, pic.height]).toEqual([2048, 1536]);
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 2048, 1536);
+    expect(close).toHaveBeenCalled();
+    getContext.mockRestore();
+  });
+
+  it("leaves a small photo alone", () => {
+    const pic = { source: {} as ImageBitmap, width: 1200, height: 900 };
+    expect(shrink(pic)).toBe(pic);
+  });
+});
+
+describe("isHeic", () => {
+  it("spots iPhone photos by type or name", () => {
+    expect(isHeic(new File([], "a.HEIC"))).toBe(true);
+    expect(isHeic(new File([], "a", { type: "image/heif" }))).toBe(true);
+    expect(isHeic(new File([], "a.jpg", { type: "image/jpeg" }))).toBe(false);
   });
 });

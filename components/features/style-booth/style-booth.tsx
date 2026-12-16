@@ -48,7 +48,38 @@ type Result = {
   counts?: number[];
 };
 
+/** Longest side any photo is kept at once it is opened. */
+export const PHOTO_MAX = COLORS_SIZE;
+
+/**
+ * Scale a big picture down to `max` on its longest side, so a 48MP phone
+ * photo costs the same memory as a small one. Smaller pictures pass through.
+ */
+export function shrink(pic: Picture, max = PHOTO_MAX): Picture {
+  if (Math.max(pic.width, pic.height) <= max) return pic;
+  const { width, height } = fitSize(pic.width, pic.height, max);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(pic.source, 0, 0, width, height);
+  if ("close" in pic.source && typeof pic.source.close === "function") {
+    pic.source.close();
+  }
+  return { source: canvas, width, height };
+}
+
+/** HEIC and HEIF are iPhone formats that only Safari can open. */
+export function isHeic(file: File) {
+  return /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
+}
+
 async function decode(blobOrUrl: Blob | string): Promise<Picture> {
+  return shrink(await decodeFull(blobOrUrl));
+}
+
+async function decodeFull(blobOrUrl: Blob | string): Promise<Picture> {
   const blob =
     typeof blobOrUrl === "string"
       ? await (await fetch(blobOrUrl)).blob()
@@ -105,6 +136,12 @@ function copyInto(target: HTMLCanvasElement | null, from: HTMLCanvasElement) {
   target.width = from.width;
   target.height = from.height;
   target.getContext("2d")!.drawImage(from, 0, 0);
+}
+
+function openError(file: File) {
+  return isHeic(file)
+    ? "This browser can't open HEIC photos. Try Safari, or save the photo as a JPEG."
+    : "That file didn't open as a picture. JPEG, PNG and WebP all work.";
 }
 
 /** Let React paint the "Painting" state before the main thread is busy. */
@@ -371,10 +408,7 @@ export function StyleBooth() {
     try {
       setPhoto(await decode(file));
     } catch {
-      setStatus({
-        kind: "error",
-        message: "That file didn't open as a picture.",
-      });
+      setStatus({ kind: "error", message: openError(file) });
     }
   }
 
@@ -386,10 +420,7 @@ export function StyleBooth() {
       setCustomStyle({ pic, url: URL.createObjectURL(file) });
       setStyleId("custom");
     } catch {
-      setStatus({
-        kind: "error",
-        message: "That file didn't open as a picture.",
-      });
+      setStatus({ kind: "error", message: openError(file) });
     }
   }
 
@@ -552,10 +583,17 @@ export function StyleBooth() {
               </>
             )}
           </div>
-          {cameraError && (
+          {cameraError ? (
             <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
               {cameraError}
             </p>
+          ) : (
+            !camera && (
+              <p className="mt-2 text-xs leading-snug text-stone-500 dark:text-stone-400">
+                JPEG, PNG and WebP photos of any size work, and HEIC works in
+                Safari. Big photos are scaled down to fit.
+              </p>
+            )
           )}
         </Field>
 
