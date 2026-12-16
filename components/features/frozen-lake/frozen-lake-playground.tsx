@@ -679,7 +679,7 @@ function IceCracks({ idx }: { idx: number }) {
       <path
         d={d}
         fill="none"
-        strokeWidth="0.35"
+        strokeWidth="0.3"
         strokeLinecap="round"
         strokeLinejoin="round"
         className="stroke-white/90 dark:stroke-[#3f6176]"
@@ -695,28 +695,27 @@ const WATER = [
   "M4.4 2.4 8 3.1l3.1-1.3 2.2 2.5-.3 2.9 1.6 2.2-2.1 2.4.4 2.4-3.3.3-2.3-1.3-2.9 1.2-1.6-2.7.9-2.4-1.9-2.3 1.4-2.5z",
 ];
 
-/** A loose chip of ice floating in the water. */
-const FLOES = [
-  "M9.4 9.2 11 8.5l.8 1.2-1.5.9z",
-  "M5.2 6.4l1.4-.5.5 1-1.3.6z",
-  "M7.8 10.6l1.7-.2.2 1.1-1.6.2z",
-];
-
 function OpenWater({ idx }: { idx: number }) {
-  const v = variantOf(idx, WATER.length);
+  const d = WATER[variantOf(idx, WATER.length)];
   return (
     <svg
       aria-hidden
-      viewBox="0 0 16 16"
+      viewBox="1 1 14 14"
       className="absolute inset-0 h-full w-full"
     >
       <path
-        d={WATER[v]}
-        strokeWidth="0.8"
+        d={d}
+        fill="none"
+        strokeWidth="2.4"
         strokeLinejoin="round"
-        className="fill-[#1d4a68] stroke-white dark:fill-[#061019] dark:stroke-[#5b8199]"
+        className="stroke-white dark:stroke-[#5b8199]"
       />
-      <path d={FLOES[v]} className="fill-[#cfe6f2] dark:fill-[#3a5a6e]" />
+      <path
+        d={d}
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+        className="fill-[#1f5677] stroke-[#9ccbe2] dark:fill-[#07141e] dark:stroke-[#2c4a5e]"
+      />
     </svg>
   );
 }
