@@ -11,9 +11,9 @@ export type Experiment = {
   /** Path segment under /playground. */
   slug: string;
   title: string;
-  /** What it is and when, e.g. "Reinforcement learning · 2021". */
+  /** No longer shown. Kept so open experiment PRs merge cleanly. */
   eyebrow: string;
-  /** One sentence for the hub card. */
+  /** One sentence for the hub: what it is and what you do with it. */
   blurb: string;
   /** No longer drawn anywhere. Kept so open experiment PRs merge cleanly. */
   art: ArtKind;
@@ -27,7 +27,7 @@ export const experiments: Experiment[] = [
     title: "Frozen Lake",
     eyebrow: "Reinforcement learning · 2021",
     blurb:
-      "Draw holes on the ice and watch a Q-learning agent work out the safest way across.",
+      "Draw holes in the ice and watch an agent learn to walk across without falling in.",
     art: "lake",
     live: false,
   },
@@ -37,7 +37,7 @@ export const experiments: Experiment[] = [
     title: "Style booth",
     eyebrow: "Neural style transfer · on device",
     blurb:
-      "Repaint a photo as Starry Night or a pencil sketch, on your device, in about a second.",
+      "Repaint your photo in the style of a famous painting, or of any picture you like.",
     art: "paint",
     live: true,
   },
@@ -67,6 +67,11 @@ export const PLAYGROUND_PATH = "/playground";
 
 export function experimentHref(slug: string): string {
   return `${PLAYGROUND_PATH}/${slug}`;
+}
+
+/** The screenshot the hub shows for an experiment, in public/. */
+export function previewSrc(slug: string): string {
+  return `${PLAYGROUND_PATH}/previews/${slug}.jpg`;
 }
 
 export function liveExperiments(

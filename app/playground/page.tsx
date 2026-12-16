@@ -4,7 +4,7 @@ import { PlaygroundHub } from "@/features/playground";
 export const metadata: Metadata = {
   title: "Playground",
   description:
-    "Small experiments by Nikzad Khani that run in your browser: a Q-learning agent, neural style transfer and more.",
+    "Small things Nikzad Khani made for fun, like an agent that learns to cross a frozen lake and a booth that repaints your photo.",
   alternates: { canonical: "/playground" },
 };
 
