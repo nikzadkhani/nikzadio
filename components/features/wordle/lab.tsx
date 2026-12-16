@@ -181,6 +181,13 @@ export function WordleLab({
     return () => window.removeEventListener("keydown", onKey);
   }, [submit, backspace, typeLetter]);
 
+  // When the game ends, bring the result line into view if the keyboard
+  // had scrolled it away.
+  const resultRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (done) resultRef.current?.scrollIntoView({ block: "nearest" });
+  }, [done]);
+
   const newWord = () => {
     setAnswer(null);
     setGuesses([]);
@@ -204,7 +211,7 @@ export function WordleLab({
   return (
     <div className="space-y-12">
       <div>
-        <Stage label="Wordle" className="min-h-[34rem]">
+        <Stage label="Wordle" className="min-h-[36rem]">
           {!done ? (
             <div className="flex flex-col items-center gap-4 py-1">
               <PlayerBoard steps={steps} current={current} />
@@ -225,8 +232,9 @@ export function WordleLab({
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                 <p
+                  ref={resultRef}
                   aria-live="polite"
-                  className="text-base text-stone-900 dark:text-stone-50"
+                  className="scroll-mt-24 text-base text-stone-900 dark:text-stone-50"
                 >
                   {resultLine(answer!, won ? steps.length : null, entries)}
                 </p>
@@ -464,7 +472,7 @@ function Race({
               onClick={() => onSelect(e.key)}
               className={cn(
                 motion,
-                "grid w-full grid-cols-[1.25rem_minmax(0,10rem)_minmax(0,1fr)_2rem] items-center gap-3 rounded-lg px-2 py-2 text-left",
+                "grid w-full grid-cols-[1.25rem_minmax(0,12rem)_minmax(0,1fr)_2rem] items-center gap-3 rounded-lg px-2 py-2 text-left",
                 isSelected
                   ? "bg-white dark:bg-stone-900"
                   : "hover:bg-white/60 dark:hover:bg-stone-900/60"
@@ -519,8 +527,12 @@ function Race({
                   {!done
                     ? ` ${e.name} is still guessing`
                     : e.count === null
-                      ? `, ${e.name} missed in six`
-                      : ` guesses for ${e.name}, place ${e.rank}`}
+                      ? isYou
+                        ? ", you missed in six"
+                        : `, ${e.name} missed in six`
+                      : isYou
+                        ? ` guesses for you, place ${e.rank}`
+                        : ` guesses for ${e.name}, place ${e.rank}`}
                 </span>
               </span>
             </button>
@@ -548,7 +560,10 @@ function Board({
       <p className="mb-3 text-sm font-semibold text-stone-900 dark:text-stone-50">
         {name}
       </p>
-      <ol aria-label={`${name}'s board`} className="space-y-1.5">
+      <ol
+        aria-label={name === "You" ? "Your board" : `${name}'s board`}
+        className="space-y-1.5"
+      >
         {steps.map((step, i) => (
           <li key={i}>
             {i === MAX_GUESSES && (

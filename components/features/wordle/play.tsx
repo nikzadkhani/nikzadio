@@ -77,7 +77,7 @@ export function PlayerBoard({
                 key={j}
                 aria-hidden
                 className={cn(
-                  "flex size-12 items-center justify-center rounded-[4px] border-2 font-mono text-xl font-semibold uppercase sm:size-14 sm:text-2xl",
+                  "flex size-12 items-center justify-center rounded-[4px] border-2 font-mono text-xl font-semibold uppercase",
                   m
                     ? TILE[m[j]]
                     : letters[j]
@@ -135,6 +135,9 @@ export function Keyboard({
       disabled={disabled}
       aria-label={aria}
       onClick={onPress}
+      // A tap or click leaves focus where it was, so Enter on a real
+      // keyboard still sends the guess.
+      onMouseDown={(e) => e.preventDefault()}
       className={cn(
         motion,
         "flex h-12 min-w-0 items-center justify-center rounded-md text-sm font-semibold uppercase select-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 disabled:opacity-40 dark:focus-visible:outline-teal-400",

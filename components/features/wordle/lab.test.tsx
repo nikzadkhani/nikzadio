@@ -34,6 +34,8 @@ function stream(text: string) {
 
 describe("WordleLab", () => {
   beforeEach(() => {
+    // jsdom has no layout, so give it a scrollIntoView that does nothing.
+    Element.prototype.scrollIntoView = vi.fn();
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -91,6 +93,8 @@ describe("WordleLab", () => {
     // Picking a solver shows its board.
     fireEvent.click(within(items[1]).getByRole("button"));
     expect(screen.getByRole("list", { name: /'s board$/ })).toBeTruthy();
+    fireEvent.click(within(items[0]).getByRole("button"));
+    expect(screen.getByRole("list", { name: "Your board" })).toBeTruthy();
   });
 
   it("takes guesses from the on-screen keyboard and checks them", () => {
@@ -116,6 +120,15 @@ describe("WordleLab", () => {
     ).toBeTruthy();
   });
 
+  it("keeps focus off the on-screen keys when they're clicked", () => {
+    renderLab();
+    const key = within(
+      screen.getByRole("group", { name: "Keyboard" })
+    ).getByRole("button", { name: "q" });
+    // fireEvent returns false when the default (moving focus) was prevented.
+    expect(fireEvent.mouseDown(key)).toBe(false);
+  });
+
   it("leaves Enter to a focused button", () => {
     pickCrane();
     renderLab();
@@ -136,7 +149,7 @@ describe("WordleLab", () => {
     const list = await screen.findByRole("list", {
       name: "Everyone's guesses on this word",
     });
-    expect(within(list).getByText(/You missed in six/)).toBeTruthy();
+    expect(within(list).getByText(/you missed in six/)).toBeTruthy();
     expect(screen.getByText(/of the 10 solvers got it in six/)).toBeTruthy();
   });
 
