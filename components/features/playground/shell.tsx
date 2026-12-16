@@ -1,23 +1,20 @@
-// The page frame every Playground experiment sits in: a breadcrumb with
-// prev/next links, the title block, the experiment itself, optional notes,
-// and a way back to the hub.
+// The page frame every Playground experiment sits in: a way back and the
+// experiment's number, the title block, the experiment itself, notes, and the
+// previous and next experiments. See DESIGN.md for what the frame owns.
 
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/utils/cn";
+import { motion } from "./primitives";
 import {
   PLAYGROUND_PATH,
   experimentHref,
+  experimentNumber,
   findExperiment,
+  liveExperiments,
   neighbours,
   type Experiment,
 } from "./registry";
-
-const crumbLink =
-  "rounded-sm transition-colors hover:text-stone-900 dark:hover:text-stone-100";
-
-const pill =
-  "inline-flex min-h-9 items-center gap-1 rounded-full border border-stone-200 px-3 text-sm text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-900 dark:border-stone-800 dark:text-stone-300 dark:hover:border-stone-600 dark:hover:text-stone-50";
 
 export function ExperienceShell({
   slug,
@@ -31,11 +28,14 @@ export function ExperienceShell({
   slug: string;
   /** A sentence or two under the title. */
   lede: ReactNode;
-  /** Small mono facts shown to the right of the title on wide screens. */
+  /**
+   * A few short facts, each its own element (a <p> or <span>), shown in a
+   * row under the lede, e.g. "Runs in your browser".
+   */
   meta?: ReactNode;
   /** The experiment: usually a <Stage> followed by a <Dock>. */
   children: ReactNode;
-  /** Optional notes below, usually <HowItWorks>. */
+  /** Notes below, usually <HowItWorks>. */
   notes?: ReactNode;
   className?: string;
 }) {
@@ -44,100 +44,125 @@ export function ExperienceShell({
     throw new Error(`No Playground experiment with slug "${slug}"`);
   }
   const { prev, next } = neighbours(slug);
+  const number = experimentNumber(slug);
+  const total = liveExperiments().length;
 
   return (
     <div className={cn("playground-bleed space-y-10 sm:space-y-12", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Breadcrumb" className="min-w-0">
-          <ol className="flex flex-wrap items-center gap-1.5 font-mono text-xs text-stone-500 dark:text-stone-400">
+      <header className="space-y-8">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-baseline justify-between gap-4 text-sm text-stone-500 dark:text-stone-400"
+        >
+          <ol className="flex min-w-0 items-baseline gap-1.5">
             <li>
-              <Link href="/" className={crumbLink}>
-                nikzad.io
-              </Link>
-            </li>
-            <li aria-hidden>/</li>
-            <li>
-              <Link href={PLAYGROUND_PATH} className={crumbLink}>
+              <Link
+                href={PLAYGROUND_PATH}
+                className={cn(
+                  motion,
+                  "rounded-sm hover:text-stone-900 dark:hover:text-stone-100"
+                )}
+              >
                 Playground
               </Link>
             </li>
             <li aria-hidden>/</li>
             <li
               aria-current="page"
-              className="text-stone-900 dark:text-stone-100"
+              className="truncate text-stone-900 dark:text-stone-100"
             >
               {experiment.title}
             </li>
           </ol>
+          {number && total > 1 && (
+            <p className="shrink-0 font-mono tabular-nums">
+              <span className="sr-only">Experiment </span>
+              {number}
+              <span className="text-stone-400 dark:text-stone-500">
+                {" "}
+                <span className="sr-only">of</span>
+                <span aria-hidden>/</span> {String(total).padStart(2, "0")}
+              </span>
+            </p>
+          )}
         </nav>
-        {(prev || next) && (
-          <div className="flex gap-2">
-            {prev && (
-              <Link
-                href={experimentHref(prev.slug)}
-                className={pill}
-                aria-label={`Previous experiment: ${prev.title}`}
-              >
-                <span aria-hidden>←</span>
-                <span className="hidden sm:inline">{prev.title}</span>
-              </Link>
-            )}
-            {next && (
-              <Link
-                href={experimentHref(next.slug)}
-                className={pill}
-                aria-label={`Next experiment: ${next.title}`}
-              >
-                <span className="hidden sm:inline">{next.title}</span>
-                <span aria-hidden>→</span>
-              </Link>
-            )}
-          </div>
-        )}
-      </div>
 
-      <header className="grid gap-6 sm:grid-cols-[1fr_auto] sm:items-end">
         <div className="space-y-3">
-          <p className="font-mono text-xs tracking-wide text-stone-500 uppercase dark:text-stone-400">
+          <p className="text-sm text-stone-500 dark:text-stone-400">
             {experiment.eyebrow}
           </p>
           <h1 className="text-4xl font-semibold tracking-tight text-stone-900 sm:text-5xl dark:text-stone-50">
             {experiment.title}
           </h1>
-          <div className="max-w-xl text-lg leading-relaxed text-stone-600 dark:text-stone-300">
+          <div className="max-w-2xl text-lg leading-relaxed text-stone-600 dark:text-stone-300">
             {lede}
           </div>
+          {meta && (
+            <div className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-sm text-stone-500 dark:text-stone-400 [&>*]:m-0 [&>br]:hidden">
+              {meta}
+            </div>
+          )}
         </div>
-        {meta && (
-          <div className="hidden font-mono text-xs leading-6 text-stone-500 sm:block sm:text-right dark:text-stone-400">
-            {meta}
-          </div>
-        )}
       </header>
 
       <div>{children}</div>
 
       {notes}
 
-      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-stone-200 pt-6 text-sm dark:border-stone-800">
-        <Link href={PLAYGROUND_PATH} className={pill}>
-          All Playground experiments <span aria-hidden>→</span>
-        </Link>
-        {next && <NextUp experiment={next} />}
-      </footer>
+      {prev && next && (
+        <nav
+          aria-label="More experiments"
+          className="grid grid-cols-2 gap-4 border-t border-stone-200 pt-6 dark:border-stone-800"
+        >
+          <Neighbour experiment={prev} direction="prev" />
+          <Neighbour experiment={next} direction="next" />
+        </nav>
+      )}
     </div>
   );
 }
 
-function NextUp({ experiment }: { experiment: Experiment }) {
+function Neighbour({
+  experiment,
+  direction,
+}: {
+  experiment: Experiment;
+  direction: "prev" | "next";
+}) {
+  const isNext = direction === "next";
   return (
     <Link
       href={experimentHref(experiment.slug)}
-      className="group text-right text-stone-500 dark:text-stone-400"
+      aria-label={`${isNext ? "Next" : "Previous"} experiment: ${experiment.title}`}
+      className={cn("group block min-w-0", isNext && "text-right")}
     >
-      <span className="block font-mono text-xs">Next up</span>
-      <span className="font-medium text-stone-900 group-hover:underline group-hover:underline-offset-4 dark:text-stone-100">
-        {experiment.title} →
+      <span className="block text-sm text-stone-500 dark:text-stone-400">
+        {isNext ? "Next" : "Previous"}
+      </span>
+      <span className="text-lg font-semibold tracking-tight text-stone-900 decoration-1 underline-offset-4 group-hover:underline dark:text-stone-50">
+        {!isNext && (
+          <span
+            aria-hidden
+            className={cn(
+              motion,
+              "mr-1.5 inline-block group-hover:-translate-x-1 group-focus-visible:-translate-x-1"
+            )}
+          >
+            ←
+          </span>
+        )}
+        {experiment.title}
+        {isNext && (
+          <span
+            aria-hidden
+            className={cn(
+              motion,
+              "ml-1.5 inline-block group-hover:translate-x-1 group-focus-visible:translate-x-1"
+            )}
+          >
+            →
+          </span>
+        )}
       </span>
     </Link>
   );
