@@ -13,6 +13,7 @@ export default function StyleBoothPage() {
   return (
     <ExperienceShell
       slug="style-booth"
+      source="https://github.com/nikzadkhani/style-transfer-streamlit"
       lede={
         <p>
           Pick a photo and a style, and a small neural network repaints the
@@ -25,11 +26,8 @@ export default function StyleBoothPage() {
             One network reads the style picture and boils it down to 100
             numbers. A second network repaints your photo with them. Strength
             blends those numbers with your photo&apos;s own, so lower values
-            keep more of the original. It&apos;s the model from{" "}
-            <a href="https://github.com/nikzadkhani/style-transfer-streamlit">
-              my style transfer project
-            </a>
-            , running in your browser with TensorFlow.js.
+            keep more of the original. It&apos;s the model from my style
+            transfer project, running in your browser with TensorFlow.js.
           </p>
           <p className="text-xs leading-relaxed text-stone-500 dark:text-stone-400">
             Model: arbitrary image stylization by Ghiasi et al. (Magenta), in
