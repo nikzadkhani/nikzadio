@@ -23,17 +23,19 @@ const list: Experiment[] = [
 ];
 
 describe("PlaygroundHub", () => {
-  it("lists each experiment as a numbered link to its page", () => {
+  it("shows each experiment as a picture, a name and a line, linking to its page", () => {
     render(<PlaygroundHub list={list} />);
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
     expect(items).toHaveLength(2);
 
     const first = within(items[0]).getByRole("link");
     expect(first.getAttribute("href")).toBe("/playground/one");
-    expect(first.textContent).toContain("01");
     expect(first.textContent).toContain("First thing");
-    expect(first.textContent).toContain("Topic · 2021");
-    expect(within(items[1]).getByRole("link").textContent).toContain("02");
+    expect(first.textContent).toContain("What the first thing is.");
+    expect(first.textContent).not.toContain("Topic · 2021");
+    expect(first.querySelector("img")?.getAttribute("src")).toContain(
+      "previews%2Fone.jpg"
+    );
   });
 
   it("says so when nothing is live yet", () => {

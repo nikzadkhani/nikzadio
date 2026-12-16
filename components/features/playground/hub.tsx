@@ -1,13 +1,12 @@
-// The Playground index: a numbered list, ruled like the Publications section
-// on the home page. No cards or pictures; the experiments are the pictures.
+// The Playground index: a picture of each experiment, its name and one line
+// about it. The pictures are real screenshots, so the hub shows what you get.
 
+import Image from "next/image";
 import Link from "next/link";
-import { cn } from "@/utils/cn";
-import { motion } from "./primitives";
 import {
   experimentHref,
-  experimentNumber,
   liveExperiments,
+  previewSrc,
   type Experiment,
 } from "./registry";
 
@@ -18,74 +17,56 @@ export function PlaygroundHub({
 }) {
   return (
     <div className="playground-bleed space-y-10 sm:space-y-14">
-      <header className="grid gap-4 sm:grid-cols-[1fr_minmax(0,22rem)] sm:items-end sm:gap-10">
-        <h1 className="text-5xl font-semibold tracking-tight text-stone-900 sm:text-7xl dark:text-stone-50">
+      <header className="max-w-2xl space-y-4">
+        <h1 className="text-5xl font-semibold tracking-tight text-stone-900 sm:text-6xl dark:text-stone-50">
           Playground
         </h1>
-        <p className="text-lg leading-relaxed text-stone-600 sm:pb-2 dark:text-stone-300">
-          Side projects that run in your browser. Some are rebuilt from code I
-          wrote years ago, some are new.
+        <p className="text-lg leading-relaxed text-stone-600 dark:text-stone-300">
+          Some small things I made for fun. Click one to play with it.
         </p>
       </header>
 
       {list.length > 0 ? (
-        <ol className="border-t border-stone-900 dark:border-stone-100">
-          {list.map((e) => (
-            <li
-              key={e.slug}
-              className="border-b border-stone-200 dark:border-stone-800"
-            >
-              <Row experiment={e} number={experimentNumber(e.slug, list)} />
+        <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2">
+          {list.map((e, i) => (
+            <li key={e.slug}>
+              <Tile experiment={e} eager={i < 2} />
             </li>
           ))}
-        </ol>
+        </ul>
       ) : (
-        <p className="border-t border-stone-200 pt-6 text-stone-500 dark:border-stone-800 dark:text-stone-400">
-          Nothing here yet.
-        </p>
+        <p className="text-stone-500 dark:text-stone-400">Nothing here yet.</p>
       )}
     </div>
   );
 }
 
-function Row({
+function Tile({
   experiment,
-  number,
+  eager,
 }: {
   experiment: Experiment;
-  number?: string;
+  eager: boolean;
 }) {
   return (
-    <Link
-      href={experimentHref(experiment.slug)}
-      className="group grid grid-cols-[2.25rem_1fr] gap-x-3 gap-y-2 py-6 sm:grid-cols-[4rem_1fr_15rem_1.5rem] sm:items-baseline sm:gap-x-6 sm:py-8"
-    >
-      <span
-        aria-hidden
-        className="font-mono text-sm text-stone-400 tabular-nums dark:text-stone-500"
-      >
-        {number}
-      </span>
-      <span className="min-w-0">
-        <span className="block text-2xl font-semibold tracking-tight text-stone-900 decoration-1 underline-offset-[6px] group-hover:underline group-focus-visible:underline sm:text-3xl dark:text-stone-50">
-          {experiment.title}
-        </span>
-        <span className="mt-2 block max-w-xl leading-relaxed text-stone-600 dark:text-stone-300">
-          {experiment.blurb}
-        </span>
-      </span>
-      <span className="col-start-2 text-sm text-stone-500 sm:col-start-auto sm:text-right dark:text-stone-400">
-        {experiment.eyebrow}
-      </span>
-      <span
-        aria-hidden
-        className={cn(
-          motion,
-          "hidden text-lg text-stone-400 group-hover:translate-x-1 group-hover:text-stone-900 group-focus-visible:translate-x-1 sm:block dark:text-stone-500 dark:group-hover:text-stone-50"
-        )}
-      >
-        →
-      </span>
+    <Link href={experimentHref(experiment.slug)} className="group block">
+      <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-100 dark:border-stone-800 dark:bg-stone-900">
+        <Image
+          src={previewSrc(experiment.slug)}
+          alt=""
+          width={1200}
+          height={900}
+          sizes="(min-width: 1024px) 31rem, (min-width: 640px) 50vw, 100vw"
+          priority={eager}
+          className="aspect-[4/3] w-full object-cover"
+        />
+      </div>
+      <h2 className="mt-4 text-xl font-semibold tracking-tight text-stone-900 decoration-1 underline-offset-4 group-hover:underline group-focus-visible:underline dark:text-stone-50">
+        {experiment.title}
+      </h2>
+      <p className="mt-1 leading-relaxed text-stone-600 dark:text-stone-300">
+        {experiment.blurb}
+      </p>
     </Link>
   );
 }
