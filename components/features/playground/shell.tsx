@@ -109,7 +109,7 @@ export function ExperienceShell({
           </div>
         </div>
         {meta && (
-          <div className="font-mono text-xs leading-6 text-stone-500 sm:text-right dark:text-stone-400">
+          <div className="hidden font-mono text-xs leading-6 text-stone-500 sm:block sm:text-right dark:text-stone-400">
             {meta}
           </div>
         )}
