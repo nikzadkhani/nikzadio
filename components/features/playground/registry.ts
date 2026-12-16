@@ -53,16 +53,6 @@ export const experiments: Experiment[] = [
   },
 
   {
-    slug: "terminal",
-    title: "Terminal & Wordle",
-    eyebrow: "curl nikzad.io · 2026",
-    blurb:
-      "The site as plain text in your terminal, plus a Wordle you play with curl against a solver.",
-    art: "terminal",
-    live: false,
-  },
-
-  {
     slug: "chess",
     title: "Play me at chess",
     eyebrow: "Imitation learning · 13,979 games",

@@ -23,8 +23,8 @@ identical everywhere, and only what sits inside the stage changes.
   frame. Take them from the real page, never draw a stand-in.
 - Every page links its code in one place: pass `source` to the shell and it
   shows "Code on GitHub ↗" at the top right, across from the back link. A
-  page rebuilt from an old project links that project's repo; a new one
-  links its folder in this repo. Don't repeat the link in the notes. Hub
+  page with its own repo links that repo; any other page links its folder
+  in this repo. Don't repeat the link in the notes. Hub
   tiles carry no code link, because each tile is already one link.
 
 ## Who owns what
@@ -95,7 +95,11 @@ Write the way I'd describe it to a friend who just opened the page. The
 reader knows nothing about how we built it, so the page says what the
 thing is and how to play with it, and nothing about our choices.
 
-- First person, plain, short. "In 2021 I wrote…", "Draw holes in the ice".
+- First person, plain, short. "An agent that learns to cross a frozen
+  lake", "Draw holes in the ice".
+- No dates and no history. No years, no old versus new, no "my 2021 X" or
+  "my solver". Name a thing by what it is ("letter frequency", "minimax").
+  The "Code on GitHub" link is the only place the history lives.
 - Lede: what it is and what to do, in one or two sentences.
 - Hub line: one sentence, same idea.
 - "How it works" explains the mechanism (the agent learns by trial and
