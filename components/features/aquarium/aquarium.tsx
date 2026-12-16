@@ -12,7 +12,6 @@ import { cn } from "@/utils/cn";
 import {
   Dock,
   DockButton,
-  DockDivider,
   InfoCard,
   Segmented,
   Stage,
@@ -33,8 +32,6 @@ import {
   type ThemeId,
   type World,
 } from "./sim";
-
-export type ViewMode = "2021" | "compare" | "new";
 
 const fmt = (v: number) => (v < 0 ? "" : " ") + v.toFixed(2);
 
@@ -81,9 +78,8 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
   const worldRef = useRef<World>(createWorld({ seed, theme: "reef" }));
   const rendererRef = useRef<Renderer | null>(null);
 
-  const [mode, setMode] = useState<ViewMode>("compare");
+  const [original, setOriginal] = useState(false);
   const [theme, setTheme] = useState<ThemeId>("reef");
-  const [split, setSplit] = useState(0.5);
   const [paused, setPaused] = useState(false);
   const [calm, setCalm] = useState(false);
   const [shark, setShark] = useState(true);
@@ -107,9 +103,8 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
 
   // everything the frame loop reads, kept in a ref so the loop never restarts on a state change
   const live = useRef({
-    mode,
+    original,
     newLook,
-    split,
     paused,
     calm: calmNow,
     shark,
@@ -122,9 +117,8 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
   // a paused or hidden tank still redraws when a setting changes
   useLayoutEffect(() => {
     Object.assign(live.current, {
-      mode,
+      original,
       newLook,
-      split,
       paused,
       calm: calmNow,
       shark,
@@ -132,7 +126,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
       reducedMotion,
     });
     wakeRef.current();
-  }, [mode, newLook, split, paused, calmNow, shark, showMath, reducedMotion]);
+  }, [original, newLook, paused, calmNow, shark, showMath, reducedMotion]);
 
   // ---------- the WebGL loop ----------
   useEffect(() => {
@@ -234,13 +228,12 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     const draw = () => {
       const s = live.current;
       if (!renderer) return;
-      const left = LOOKS[s.mode === "new" ? s.newLook : "2021"];
-      const right = LOOKS[s.mode === "2021" ? "2021" : s.newLook];
+      const shown = LOOKS[s.original ? "2021" : s.newLook];
       const world = worldRef.current;
       renderer.render(world, {
-        left,
-        right,
-        split: s.mode === "compare" ? s.split : 1,
+        left: shown,
+        right: shown,
+        split: 1,
         time,
         yaw: s.yaw,
         highlight: s.showMath ? world.watchedId : -1,
@@ -398,7 +391,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
       eaten: 0,
       caught: 0,
     }));
-    if (mode === "2021") setMode("compare");
+    setOriginal(false);
     setAnnounce(`${THEMES[id].label}. ${w.fish.length} animals in the tank.`);
   };
 
@@ -461,50 +454,15 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     live.current.yawTarget = 0;
   };
 
-  // ---------- the compare divider ----------
-  const dragging = useRef(false);
-  const moveSplit = (clientX: number) => {
-    const rect = wrapRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0) return;
-    setSplit(
-      Math.min(0.97, Math.max(0.03, (clientX - rect.left) / rect.width))
-    );
-  };
-  const onHandleKey = (e: React.KeyboardEvent) => {
-    const steps: Record<string, number> = {
-      ArrowLeft: -0.05,
-      ArrowDown: -0.05,
-      ArrowRight: 0.05,
-      ArrowUp: 0.05,
-      PageDown: -0.2,
-      PageUp: 0.2,
-    };
-    if (e.key in steps)
-      setSplit((s) => Math.min(0.97, Math.max(0.03, s + steps[e.key])));
-    else if (e.key === "Home") setSplit(0.03);
-    else if (e.key === "End") setSplit(0.97);
-    else return;
-    e.preventDefault();
-  };
-
   const look = LOOKS[newLook];
-  const darkInk = (side: "left" | "right") => {
-    const id =
-      mode === "compare"
-        ? side === "left"
-          ? "2021"
-          : newLook
-        : mode === "2021"
-          ? "2021"
-          : newLook;
-    return LOOKS[id].ink === "dark";
-  };
+  const shownId = original ? "2021" : newLook;
+  const darkInk = LOOKS[shownId].ink === "dark";
   // A plain caption on the water, in sentence case: no pill (DESIGN.md).
-  const label = (side: "left" | "right", text: string) => (
+  const label = (text: string) => (
     <span
       className={cn(
         "pointer-events-none text-xs font-medium",
-        darkInk(side)
+        darkInk
           ? "text-stone-800 [text-shadow:0_1px_2px_rgb(255_255_255/0.7)]"
           : "text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.7)]"
       )}
@@ -551,7 +509,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             <canvas
               ref={canvasRef}
               role="img"
-              aria-label={`A 3D ${look.label.toLowerCase()} tank${mode === "compare" ? ", drawn the 2021 way on the left and the new way on the right" : ""}. Tap the water, or press Feed, to drop food.`}
+              aria-label={`A 3D ${original ? "original" : look.label.toLowerCase()} tank. Tap the water, or press Feed, to drop food.`}
               className="absolute inset-0 h-full w-full cursor-crosshair touch-manipulation"
               onPointerDown={onPointerDown}
               onPointerUp={onPointerUp}
@@ -565,75 +523,14 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             {!failed && (
               <>
                 <div className="absolute top-3 left-3">
-                  {label("left", mode === "new" ? look.label : "2021")}
+                  {label(original ? "Original" : look.label)}
                 </div>
-                {mode === "compare" && (
-                  <div className="absolute top-3 right-3">
-                    {label("right", look.label)}
-                  </div>
-                )}
-                {mode === "compare" && (
-                  <div
-                    className="absolute inset-y-0 z-10 -ml-5 w-10 cursor-ew-resize touch-none"
-                    style={{ left: `${split * 100}%` }}
-                    onPointerDown={(e) => {
-                      dragging.current = true;
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                      e.stopPropagation();
-                    }}
-                    onPointerMove={(e) =>
-                      dragging.current && moveSplit(e.clientX)
-                    }
-                    onPointerUp={() => (dragging.current = false)}
-                    onPointerCancel={() => (dragging.current = false)}
-                  >
-                    <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/80 shadow-[0_0_0_1px_rgba(0,0,0,0.15)]" />
-                    <div
-                      role="slider"
-                      tabIndex={0}
-                      aria-label="Divider between the 2021 tank and the new one"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={Math.round(split * 100)}
-                      aria-valuetext={`${Math.round(split * 100)}% shows 2021`}
-                      onKeyDown={onHandleKey}
-                      className="absolute top-1/2 left-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-black/10 bg-white text-stone-700 outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
-                    >
-                      <svg
-                        aria-hidden
-                        viewBox="0 0 20 20"
-                        className="h-4 w-4"
-                        fill="currentColor"
-                      >
-                        <path d="M7 5 2 10l5 5V5Zm6 0v10l5-5-5-5Z" />
-                      </svg>
-                    </div>
-                  </div>
-                )}
               </>
             )}
           </div>
           <div className="h-8" aria-hidden />
         </Stage>
         <Dock label="Aquarium controls">
-          <div role="group" aria-label="Which tank" className="flex gap-1">
-            {(
-              [
-                ["2021", "2021"],
-                ["compare", "Compare"],
-                ["new", "New"],
-              ] as const
-            ).map(([m, text]) => (
-              <DockButton
-                key={m}
-                pressed={mode === m}
-                onClick={() => setMode(m)}
-              >
-                {text}
-              </DockButton>
-            ))}
-          </div>
-          <DockDivider />
           <DockButton variant="primary" onClick={feedRandom}>
             Feed
           </DockButton>
@@ -657,6 +554,9 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
               Shark
             </DockButton>
           )}
+          <DockButton pressed={original} onClick={() => setOriginal((o) => !o)}>
+            Original
+          </DockButton>
           <DockButton
             pressed={showMath}
             onClick={() => {
@@ -683,7 +583,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
         {showMath ? (
           <InfoCard title="One fish's model matrix, live">
             <p className="mb-3">
-              Each fish is placed with the 2021 matrix stack:{" "}
+              Each fish is placed with one matrix stack:{" "}
               <span className="font-mono text-xs">
                 M = T · Ry · Rx · Rz · S
               </span>
@@ -698,10 +598,9 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
           <InfoCard title="The math behind it">
             <p>
               Every body, fin, coral branch and kelp blade is a sphere or cone
-              placed with push, translate, rotate, scale and pop, the way the
-              2021 OpenGL code did it. Press{" "}
-              <span className="font-medium">Math</span> to watch one fish&apos;s
-              matrix change as it swims.
+              placed with push, translate, rotate, scale and pop, the way OpenGL
+              1.x does it. Press <span className="font-medium">Math</span> to
+              watch one fish&apos;s matrix change as it swims.
             </p>
           </InfoCard>
         )}

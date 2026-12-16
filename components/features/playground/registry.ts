@@ -47,7 +47,7 @@ export const experiments: Experiment[] = [
     title: "Aquarium",
     eyebrow: "Matrix math · 3D · 2021",
     blurb:
-      "My 2021 OpenGL fish tank next to a reef, a kelp forest and a deep sea. Tap the water to feed them.",
+      "A 3D fish tank with a reef, a kelp forest and a deep sea. Tap the water to feed the fish.",
     art: "tank",
     live: true,
   },
