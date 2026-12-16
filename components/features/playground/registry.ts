@@ -56,7 +56,7 @@ export const experiments: Experiment[] = [
     slug: "wordle",
     title: "Wordle solvers",
     eyebrow: "Statistics · 2022",
-    blurb: "Pick a word and watch ten Wordle strategies race to guess it.",
+    blurb: "Play a round of Wordle, then see how ten solvers did on your word.",
     art: "terminal",
     live: true,
   },

@@ -44,6 +44,7 @@ describe("WordleLab", () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   const renderLab = () =>
@@ -52,49 +53,107 @@ describe("WordleLab", () => {
         summaries={summaries}
         gamesBytes={bench.gamesBytes}
         answers={ANSWERS}
-        initialAnswer="crane"
       />
     );
 
-  it("shows the table straight away, best average first", () => {
+  // Draw "crane" as the puzzle.
+  const pickCrane = () => {
+    const at = ANSWERS.indexOf("crane");
+    vi.spyOn(Math, "random").mockReturnValue((at + 0.5) / ANSWERS.length);
+  };
+
+  const typeWord = (word: string) => {
+    for (const key of word) fireEvent.keyDown(window, { key });
+    fireEvent.keyDown(window, { key: "Enter" });
+  };
+
+  it("shows an empty board, the keyboard and the table straight away", () => {
     renderLab();
+    expect(screen.getByRole("list", { name: "Your board" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Keyboard" })).toBeTruthy();
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     expect(rows).toHaveLength(1 + summaries.answers.length);
     expect(rows[1].textContent).toContain("Information gain");
-    expect(screen.getByText(/Loading the saved games/)).toBeTruthy();
   });
 
-  it("replays every strategy on the chosen word once games load", async () => {
+  it("takes guesses from a real keyboard and ranks you among the solvers", async () => {
+    pickCrane();
     renderLab();
+    typeWord("crane");
+    expect(screen.getByText(/You got CRANE in 1/)).toBeTruthy();
     const list = await screen.findByRole("list", {
-      name: "Each strategy's guesses",
+      name: "Everyone's guesses on this word",
     });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(10);
-    // The board shows the selected strategy's final guess, the answer.
-    expect(screen.getAllByText("solved").length).toBe(1);
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(11);
+    expect(items[0].textContent).toContain("You");
+    expect(screen.getByText(/1st of 11/)).toBeTruthy();
+    // Picking a solver shows its board.
+    fireEvent.click(within(items[1]).getByRole("button"));
+    expect(screen.getByRole("list", { name: /'s board$/ })).toBeTruthy();
   });
 
-  it("steps through a game one guess at a time", async () => {
+  it("takes guesses from the on-screen keyboard and checks them", () => {
+    pickCrane();
     renderLab();
-    await screen.findByRole("list", { name: "Each strategy's guesses" });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Show one more guess" })
-    );
-    expect(screen.queryByText("solved")).toBeNull();
-    expect(screen.getAllByText(/is still guessing/).length).toBeGreaterThan(0);
-  });
-
-  it("switches answers when a listed word is typed and rejects others", async () => {
-    renderLab();
-    await screen.findByRole("list", { name: "Each strategy's guesses" });
-    const input = screen.getByRole("textbox");
-    fireEvent.change(input, { target: { value: "zzzzz" } });
+    const keys = screen.getByRole("group", { name: "Keyboard" });
+    const press = (name: string) =>
+      fireEvent.click(within(keys).getByRole("button", { name }));
+    for (const ch of "zzz") press(ch);
+    press("Enter");
+    expect(screen.getByText("Five letters, please.")).toBeTruthy();
+    press("z");
+    press("z");
+    press("Enter");
+    expect(screen.getByText("zzzzz isn't in the word list.")).toBeTruthy();
+    for (let i = 0; i < 5; i++) press("Delete letter");
+    for (const ch of "slate") press(ch);
+    press("Enter");
+    expect(screen.getByText(/Guess 1: slate, s not in the word/)).toBeTruthy();
+    // Letters it has seen take their colour on the keyboard.
     expect(
-      screen.getByText("That word isn't on the answer list.")
+      within(keys).getByRole("button", { name: "a, right spot" })
     ).toBeTruthy();
-    fireEvent.change(input, { target: { value: "plant" } });
-    expect(screen.getByText(/Any of the 871 answers/)).toBeTruthy();
-    expect(screen.getByText(/Guess 1: /).textContent).toBeTruthy();
+  });
+
+  it("leaves Enter to a focused button", () => {
+    pickCrane();
+    renderLab();
+    for (const key of "crane") fireEvent.keyDown(window, { key });
+    const newWord = screen.getByRole("button", { name: "New word" });
+    fireEvent.keyDown(newWord, { key: "Enter" });
+    expect(screen.queryByText(/You got CRANE/)).toBeNull();
+    expect(screen.getByText("Typing crane.")).toBeTruthy();
+  });
+
+  it("shows the word after six misses and places you after the solvers that got it", async () => {
+    pickCrane();
+    renderLab();
+    for (const w of ["plumb", "sight", "fowls", "dizzy", "jokes", "quack"]) {
+      typeWord(w);
+    }
+    expect(screen.getByText(/The word was CRANE/)).toBeTruthy();
+    const list = await screen.findByRole("list", {
+      name: "Everyone's guesses on this word",
+    });
+    expect(within(list).getByText(/You missed in six/)).toBeTruthy();
+    expect(screen.getByText(/of the 10 solvers got it in six/)).toBeTruthy();
+  });
+
+  it("replays the solvers one guess at a time and starts over", async () => {
+    pickCrane();
+    renderLab();
+    typeWord("crane");
+    await screen.findByRole("list", {
+      name: "Everyone's guesses on this word",
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show one more solver guess" })
+    );
+    expect(screen.getAllByText(/is still guessing/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "New word" }));
+    expect(screen.getByRole("group", { name: "Keyboard" })).toBeTruthy();
+    expect(screen.queryByText(/Guess 1:/)).toBeNull();
   });
 
   it("swaps the table to every bank word", () => {
