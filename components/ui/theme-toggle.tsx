@@ -13,12 +13,13 @@ export function ThemeToggle() {
   }, []);
 
   if (!mounted) {
-    return null;
+    // Hold the button's space so the header doesn't jump once it mounts.
+    return <span aria-hidden className="block h-[34px] w-[34px]" />;
   }
 
   return (
     <button
-      className="p-2 transition-colors hover:text-stone-900 dark:hover:text-stone-100"
+      className="p-2 transition-colors"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       aria-label="Toggle Dark Mode"
       data-name="theme-toggle"
