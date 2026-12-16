@@ -377,7 +377,7 @@ export function FrozenLakePlayground() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
       <div>
-        <Stage label="Frozen Lake" className="pb-12 sm:pb-14">
+        <Stage label="Frozen Lake">
           <div className="mb-4 flex flex-wrap justify-center gap-x-5 gap-y-1">
             <StatChip
               label="Episodes"
@@ -602,15 +602,10 @@ export function FrozenLakePlayground() {
               value={variant}
               onChange={changeVariant}
               options={[
-                { value: "fixed", label: "Fixed" },
-                { value: "original", label: "2021 as written" },
+                { value: "fixed", label: "Hopeful" },
+                { value: "original", label: "2021 original" },
               ]}
             />
-            <p className="font-mono text-[11px] leading-5 text-stone-500 dark:text-stone-400">
-              α {hp.alpha} · γ {hp.gamma} · ε {hp.epsilon}
-              <br />Q starts at {hp.initialQ} · ties{" "}
-              {hp.randomTieBreak ? "random" : "go to the first move"}
-            </p>
           </div>
         </InfoCard>
       </aside>
@@ -717,7 +712,7 @@ function WhyItWorks({
           another until it reaches the flag, so it pushes left into the wall and
           never gets there.
         </p>
-        <p>Switch back to the fixed agent to watch it learn.</p>
+        <p>Switch back to the hopeful agent to watch it learn.</p>
       </div>
     );
   if (slippery)
@@ -730,9 +725,9 @@ function WhyItWorks({
           so a deeper blue means better odds.
         </p>
         <p>
-          The arrows pick the move with the best odds, not the shortest way.
-          Some point into a wall: pushing into a wall can only leave it where it
-          is or slide it along the wall, so it never slips the other way into a
+          The arrows pick the move with the best odds of getting there. Some
+          point into a wall: pushing into a wall can only leave it where it is
+          or slide it along the wall, so it never slips the other way into a
           hole.
         </p>
         {tripMoves !== null && fewest !== null && (

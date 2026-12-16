@@ -176,7 +176,7 @@ describe("FrozenLakePlayground", () => {
         ],
       });
       render(<FrozenLakePlayground />);
-      fireEvent.click(screen.getByRole("radio", { name: "2021 as written" }));
+      fireEvent.click(screen.getByRole("radio", { name: "2021 original" }));
       expect(screen.getByText(/pushes left into the wall/)).toBeDefined();
       fireEvent.click(screen.getByRole("button", { name: "Fast" }));
       fireEvent.click(screen.getByRole("button", { name: "Train" }));
