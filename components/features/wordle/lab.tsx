@@ -355,9 +355,6 @@ function Race({
                 >
                   {s.name}
                 </span>
-                <span className="block text-xs text-stone-500 dark:text-stone-400">
-                  {s.origin === "mine" ? "Mine, 2022" : "Baseline"}
-                </span>
               </span>
               <span
                 aria-hidden
@@ -560,9 +557,6 @@ function Leaderboard({
                     >
                       {info.name}
                     </button>
-                    <span className="block text-xs text-stone-500 dark:text-stone-400">
-                      {info.origin === "mine" ? "Mine, 2022" : "Baseline"}
-                    </span>
                   </th>
                   <td
                     className={cn(
