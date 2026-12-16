@@ -84,6 +84,7 @@ export function CurlReplay({ output }: { output: string }) {
     if (started.current) return;
     started.current = true;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      follow.current = false;
       raf.current = requestAnimationFrame(() => setFrame(done));
       return;
     }
@@ -110,8 +111,8 @@ export function CurlReplay({ output }: { output: string }) {
   // Keep the newest line in view while it types, unless the reader scrolled up.
   useEffect(() => {
     const el = screenRef.current;
-    if (el && playing && follow.current) el.scrollTop = el.scrollHeight;
-  }, [frame, playing]);
+    if (el && follow.current) el.scrollTop = el.scrollHeight;
+  }, [frame]);
 
   function onScroll() {
     const el = screenRef.current;
