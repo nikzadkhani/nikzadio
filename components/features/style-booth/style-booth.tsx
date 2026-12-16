@@ -359,7 +359,7 @@ export function StyleBooth() {
           {/* The painting comes first: it is what people came for. */}
           <div
             className={cn(
-              "relative flex min-h-64 items-center justify-center overflow-hidden rounded-[20px] bg-white dark:bg-stone-950",
+              "relative flex min-h-64 items-center justify-center overflow-hidden rounded-lg bg-white dark:bg-stone-950",
               !hasResult && !camera && "aspect-[16/10]",
               camera && "aspect-video"
             )}
@@ -453,7 +453,7 @@ export function StyleBooth() {
             {status.kind === "error" && (
               <div
                 role="alert"
-                className="absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl bg-red-50 px-3 py-2 text-center text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
+                className="absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-lg bg-red-50 px-3 py-2 text-center text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
               >
                 <span>{status.message}</span>
                 <button
@@ -510,7 +510,7 @@ export function StyleBooth() {
 
           {/* Styles */}
           <div className="space-y-3">
-            <h2 className="font-mono text-xs tracking-wide text-stone-500 uppercase dark:text-stone-400">
+            <h2 className="text-sm font-medium text-stone-900 dark:text-stone-100">
               Style
             </h2>
             <div className="grid grid-cols-5 gap-2 lg:grid-cols-2 lg:gap-3">
@@ -525,9 +525,9 @@ export function StyleBooth() {
               ))}
               <label
                 className={cn(
-                  "group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed text-center text-[11px] transition-all focus-within:ring-2 focus-within:ring-teal-700 lg:col-span-2 lg:aspect-[3/1] lg:text-xs",
+                  "group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed text-center text-[11px] transition-[border-color,box-shadow] duration-150 focus-within:ring-2 focus-within:ring-stone-900 lg:col-span-2 lg:aspect-[3/1] lg:text-xs dark:focus-within:ring-stone-100",
                   styleId === "custom"
-                    ? "border-teal-700 ring-2 ring-teal-700"
+                    ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
                     : "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
                 )}
               >
@@ -670,9 +670,9 @@ function StyleTile({
       aria-pressed={selected}
       aria-label={name}
       className={cn(
-        "relative aspect-square overflow-hidden rounded-xl border text-[11px] transition-all lg:text-xs",
+        "relative aspect-square overflow-hidden rounded-lg border text-[11px] transition-[border-color,box-shadow] duration-150 lg:text-xs",
         selected
-          ? "border-teal-700 ring-2 ring-teal-700"
+          ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
           : "border-stone-200 hover:border-stone-500 dark:border-stone-800 dark:hover:border-stone-500"
       )}
     >

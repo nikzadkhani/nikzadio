@@ -21,9 +21,9 @@ export default function StyleBoothPage() {
       }
       meta={
         <>
-          <p>model · 6 MB, loads once</p>
-          <p>runs on · your device</p>
-          <p>styles · 4 + any picture</p>
+          <p>A 6 MB model, downloaded once</p>
+          <p>Runs on your device</p>
+          <p>Four styles, or any picture</p>
         </>
       }
       notes={
