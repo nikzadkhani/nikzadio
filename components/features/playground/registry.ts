@@ -39,7 +39,7 @@ export const experiments: Experiment[] = [
     blurb:
       "Repaint your photo in the style of a famous painting, or of any picture you like.",
     art: "paint",
-    live: false,
+    live: true,
   },
 
   {
