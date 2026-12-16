@@ -3,6 +3,13 @@
 import * as tf from "@tensorflow/tfjs-core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
+import {
+  Dock,
+  DockButton,
+  DockDivider,
+  Stage,
+  StatChip,
+} from "@/features/playground";
 import { SIZES, STYLE_SIZE, fitSize, stylize } from "./core";
 import { initBackend, loadNets } from "./engine";
 
@@ -272,7 +279,7 @@ export function StyleBooth() {
     }
   }
 
-  async function useSample() {
+  async function loadSample() {
     setPhoto(await decode("/me.jpg"));
   }
 
@@ -304,36 +311,217 @@ export function StyleBooth() {
 
   const working = status.kind === "loading" || status.kind === "painting";
   const hasResult = !!photo && (status.kind === "done" || working);
+  const done = status.kind === "done";
+  const styleName =
+    styleId === "custom"
+      ? "your style"
+      : (PRESETS.find((p) => p.id === styleId)?.name ?? "");
 
   return (
-    <div className="space-y-10" data-name="style-booth">
-      {/* 1. Photo */}
-      <section className="space-y-4">
-        <h2 className="font-mono text-xs tracking-widest text-stone-500 uppercase dark:text-stone-400">
-          1. Your photo
-        </h2>
-        {camera ? (
-          <div className="space-y-3">
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              className="aspect-video w-full -scale-x-100 rounded-2xl bg-stone-200 object-cover dark:bg-stone-900"
+    <div data-name="style-booth">
+      <Stage label="Style booth">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-6">
+          {/* The painting comes first: it is what people came for. */}
+          <div
+            className={cn(
+              "relative flex min-h-64 items-center justify-center overflow-hidden rounded-[20px] bg-white dark:bg-stone-950",
+              !hasResult && !camera && "aspect-[4/3]",
+              camera && "aspect-video"
+            )}
+          >
+            {camera && (
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                aria-label="Camera preview"
+                className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
+              />
+            )}
+            <canvas
+              ref={outRef}
+              aria-label={`Your photo painted in the style of ${styleName}`}
+              className={cn(
+                "block h-auto max-h-[70vh] w-auto max-w-full",
+                (!hasResult || comparing || camera) && "hidden"
+              )}
             />
-            <div className="flex gap-2">
-              <Button primary onClick={snap}>
-                Snap
-              </Button>
-              <Button onClick={stopCamera}>Cancel</Button>
+            <canvas
+              ref={origRef}
+              aria-label="Your original photo"
+              className={cn(
+                "block h-auto max-h-[70vh] w-auto max-w-full",
+                !(hasResult && comparing) && "hidden"
+              )}
+            />
+
+            {!photo && !camera && (
+              <div className="flex flex-col items-center gap-4 px-6 text-center">
+                <p className="max-w-xs text-stone-600 dark:text-stone-300">
+                  Start with a photo. It stays on this device.
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <StartButton primary onClick={loadSample}>
+                    Try it on me
+                  </StartButton>
+                  <StartButton onClick={openCamera}>Take a photo</StartButton>
+                  <label className={startClass(false)}>
+                    Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => onPhotoFile(e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+                {cameraError && (
+                  <p className="text-sm text-stone-500 dark:text-stone-400">
+                    {cameraError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {done && !camera && (
+              <>
+                <div className="absolute top-3 left-3">
+                  <StatChip
+                    tone="good"
+                    label="Painted"
+                    value={`${(status.ms / 1000).toFixed(1)} s on your device`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="absolute bottom-3 left-3 rounded-full border border-stone-200 bg-white/85 px-3 py-1.5 text-xs font-medium text-stone-800 backdrop-blur select-none hover:bg-white dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100"
+                  onPointerDown={() => setComparing(true)}
+                  onPointerUp={() => setComparing(false)}
+                  onPointerLeave={() => setComparing(false)}
+                  onPointerCancel={() => setComparing(false)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") {
+                      e.preventDefault();
+                      setComparing(true);
+                    }
+                  }}
+                  onKeyUp={() => setComparing(false)}
+                  onBlur={() => setComparing(false)}
+                  aria-pressed={comparing}
+                >
+                  {comparing ? "Showing original" : "Hold to see original"}
+                </button>
+              </>
+            )}
+
+            {status.kind === "error" && (
+              <p
+                role="alert"
+                className="absolute inset-x-4 bottom-4 rounded-xl bg-red-50 px-3 py-2 text-center text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
+              >
+                {status.message}
+              </p>
+            )}
+
+            {working && (
+              <div
+                role="status"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/70 backdrop-blur-sm dark:bg-stone-950/70"
+              >
+                <div className="h-1 w-40 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800">
+                  <div
+                    className={cn(
+                      "h-full bg-teal-700 transition-all",
+                      status.kind === "painting" && "w-full animate-pulse"
+                    )}
+                    style={
+                      status.kind === "loading"
+                        ? { width: `${Math.round(status.progress * 100)}%` }
+                        : undefined
+                    }
+                  />
+                </div>
+                <p className="text-sm text-stone-600 dark:text-stone-300">
+                  {status.kind === "loading"
+                    ? "Loading the painter (6 MB, once)"
+                    : `Painting in ${styleName}`}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Styles */}
+          <div className="space-y-3">
+            <h2 className="font-mono text-xs tracking-wide text-stone-500 uppercase dark:text-stone-400">
+              Style
+            </h2>
+            <div className="grid grid-cols-5 gap-2 lg:grid-cols-2 lg:gap-3">
+              {PRESETS.map((p) => (
+                <StyleTile
+                  key={p.id}
+                  name={p.name}
+                  src={p.src}
+                  selected={styleId === p.id}
+                  onClick={() => setStyleId(p.id)}
+                />
+              ))}
+              <label
+                className={cn(
+                  "group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed text-center text-[11px] transition-all focus-within:ring-2 focus-within:ring-teal-700 lg:col-span-2 lg:aspect-[2/1] lg:text-xs",
+                  styleId === "custom"
+                    ? "border-teal-700 ring-2 ring-teal-700"
+                    : "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
+                )}
+              >
+                {customStyle ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={customStyle.url}
+                    alt=""
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="px-1 leading-tight text-stone-500 dark:text-stone-400">
+                    <span className="lg:hidden">Yours</span>
+                    <span className="hidden lg:inline">
+                      Use any picture as the style
+                    </span>
+                  </span>
+                )}
+                {customStyle && (
+                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-white lg:py-1">
+                    Yours
+                  </span>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  aria-label="Use any picture as the style"
+                  onChange={(e) => onStyleFile(e.target.files?.[0])}
+                />
+              </label>
             </div>
           </div>
+        </div>
+        {/* Room for the dock that overlaps the stage's bottom edge. */}
+        <div className="h-6" />
+      </Stage>
+
+      <Dock label="Style booth controls">
+        {camera ? (
+          <>
+            <DockButton variant="primary" onClick={snap}>
+              Snap
+            </DockButton>
+            <DockButton onClick={stopCamera}>Cancel</DockButton>
+          </>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            <Button primary onClick={openCamera}>
-              Take a photo
-            </Button>
-            <label className={buttonClass(false)}>
-              Upload a photo
+          <>
+            <DockButton onClick={openCamera}>Take a photo</DockButton>
+            <label className="inline-flex min-h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-within:ring-2 focus-within:ring-teal-500 hover:bg-stone-800 hover:text-white dark:hover:bg-stone-200 dark:hover:text-stone-900">
+              Upload
               <input
                 type="file"
                 accept="image/*"
@@ -341,196 +529,59 @@ export function StyleBooth() {
                 onChange={(e) => onPhotoFile(e.target.files?.[0])}
               />
             </label>
-            <Button onClick={useSample}>Try it on me</Button>
-          </div>
-        )}
-        {cameraError && (
-          <p className="text-sm text-stone-500 dark:text-stone-400">
-            {cameraError}
-          </p>
-        )}
-      </section>
-
-      {/* 2. Style */}
-      <section className="space-y-4">
-        <h2 className="font-mono text-xs tracking-widest text-stone-500 uppercase dark:text-stone-400">
-          2. Pick a style
-        </h2>
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
-          {PRESETS.map((p) => (
-            <StyleTile
-              key={p.id}
-              name={p.name}
-              src={p.src}
-              selected={styleId === p.id}
-              onClick={() => setStyleId(p.id)}
-            />
-          ))}
-          <label
-            className={cn(
-              "group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed text-center text-xs transition-all",
-              styleId === "custom"
-                ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
-                : "border-stone-300 hover:border-stone-500 dark:border-stone-700"
-            )}
-          >
-            {customStyle ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={customStyle.url}
-                alt=""
-                className="absolute inset-0 h-full w-full object-cover"
+            <DockDivider />
+            <label className="inline-flex min-h-9 items-center gap-2 px-2 text-sm">
+              <span>Strength</span>
+              <input
+                type="range"
+                min={20}
+                max={100}
+                step={5}
+                value={strength}
+                onChange={(e) => setStrength(+e.target.value)}
+                className="w-24 accent-teal-500 sm:w-28"
               />
-            ) : (
-              <span className="px-2 text-stone-500 dark:text-stone-400">
-                Any picture as a style
+              <span className="w-9 text-right text-xs tabular-nums">
+                {strength}%
               </span>
-            )}
-            {customStyle && (
-              <span className="absolute inset-x-0 bottom-0 bg-black/55 py-1 text-white">
-                Yours
-              </span>
-            )}
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(e) => onStyleFile(e.target.files?.[0])}
-            />
-          </label>
-        </div>
-
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-8">
-          <label className="flex flex-1 items-center gap-3 text-sm text-stone-600 dark:text-stone-300">
-            <span className="w-16 shrink-0">Strength</span>
-            <input
-              type="range"
-              min={20}
-              max={100}
-              step={5}
-              value={strength}
-              onChange={(e) => setStrength(+e.target.value)}
-              className="w-full accent-stone-900 dark:accent-stone-100"
-            />
-            <span className="w-10 text-right tabular-nums">{strength}%</span>
-          </label>
-          <div className="flex items-center gap-1 text-sm">
+            </label>
+            <DockDivider />
             {(Object.keys(SIZES) as (keyof typeof SIZES)[]).map((q) => (
-              <button
+              <DockButton
                 key={q}
-                type="button"
+                pressed={quality === q}
                 onClick={() => setQuality(q)}
-                className={cn(
-                  "rounded-full px-3 py-1.5 capitalize transition-colors",
-                  quality === q
-                    ? "bg-stone-900 text-stone-100 dark:bg-stone-100 dark:text-stone-900"
-                    : "text-stone-500 hover:bg-stone-200 dark:hover:bg-stone-800"
-                )}
+                className="capitalize"
               >
                 {q}
-              </button>
+              </DockButton>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Result */}
-      <section className="space-y-4">
-        <h2 className="font-mono text-xs tracking-widest text-stone-500 uppercase dark:text-stone-400">
-          3. Your painting
-        </h2>
-        <div
-          className={cn(
-            "relative flex min-h-48 items-center justify-center overflow-hidden rounded-2xl border border-stone-200 bg-stone-50 dark:border-stone-800 dark:bg-stone-950",
-            !hasResult && "aspect-[4/3]"
-          )}
-        >
-          <canvas
-            ref={outRef}
-            aria-label="Stylized photo"
-            className={cn(
-              "h-auto max-w-full",
-              (!hasResult || comparing) && "hidden"
-            )}
-          />
-          <canvas
-            ref={origRef}
-            aria-label="Original photo"
-            className={cn(
-              "h-auto max-w-full",
-              !(hasResult && comparing) && "hidden"
-            )}
-          />
-          {!photo && (
-            <p className="px-6 text-center text-sm text-stone-500 dark:text-stone-400">
-              Take or upload a photo and it shows up here.
-            </p>
-          )}
-          {working && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stone-50/70 backdrop-blur-sm dark:bg-stone-950/70">
-              <div className="h-1 w-40 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800">
-                <div
-                  className={cn(
-                    "h-full bg-stone-900 transition-all dark:bg-stone-100",
-                    status.kind === "painting" && "w-full animate-pulse"
-                  )}
-                  style={
-                    status.kind === "loading"
-                      ? { width: `${Math.round(status.progress * 100)}%` }
-                      : undefined
-                  }
-                />
-              </div>
-              <p className="text-sm text-stone-600 dark:text-stone-300">
-                {status.kind === "loading"
-                  ? "Loading the painter (6 MB, once)"
-                  : "Painting"}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {status.kind === "error" && (
-          <p className="text-sm text-red-600 dark:text-red-400">
-            {status.message}
-          </p>
-        )}
-
-        {status.kind === "done" && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              onPointerDown={() => setComparing(true)}
-              onPointerUp={() => setComparing(false)}
-              onPointerLeave={() => setComparing(false)}
-              onKeyDown={(e) => e.key === " " && setComparing(true)}
-              onKeyUp={() => setComparing(false)}
-            >
-              Hold to see original
-            </Button>
-            <Button primary onClick={download}>
+            <DockDivider />
+            <DockButton variant="primary" onClick={download} disabled={!done}>
               Download
-            </Button>
-            {canShare && <Button onClick={share}>Share</Button>}
-            <span className="ml-auto text-xs text-stone-500 tabular-nums dark:text-stone-400">
-              Painted in {(status.ms / 1000).toFixed(1)} s on your device
-            </span>
-          </div>
+            </DockButton>
+            {canShare && (
+              <DockButton onClick={share} disabled={!done}>
+                Share
+              </DockButton>
+            )}
+          </>
         )}
-      </section>
+      </Dock>
     </div>
   );
 }
 
-function buttonClass(primary: boolean) {
+function startClass(primary: boolean) {
   return cn(
-    "inline-flex cursor-pointer items-center rounded-full px-4 py-2 text-sm font-medium transition-colors select-none",
+    "inline-flex min-h-10 cursor-pointer items-center rounded-full px-4 text-sm font-medium transition-colors select-none focus-within:ring-2 focus-within:ring-teal-700",
     primary
-      ? "bg-stone-900 text-stone-100 hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
+      ? "bg-teal-700 text-white hover:bg-teal-600"
       : "border border-stone-300 text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-900"
   );
 }
 
-function Button({
+function StartButton({
   primary = false,
   className,
   ...props
@@ -538,7 +589,7 @@ function Button({
   return (
     <button
       type="button"
-      className={cn(buttonClass(primary), className)}
+      className={cn(startClass(primary), className)}
       {...props}
     />
   );
@@ -560,11 +611,12 @@ function StyleTile({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
+      aria-label={name}
       className={cn(
-        "relative aspect-square overflow-hidden rounded-xl border text-xs transition-all",
+        "relative aspect-square overflow-hidden rounded-xl border text-[11px] transition-all lg:text-xs",
         selected
-          ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
-          : "border-stone-200 hover:border-stone-500 dark:border-stone-800"
+          ? "border-teal-700 ring-2 ring-teal-700"
+          : "border-stone-200 hover:border-stone-500 dark:border-stone-800 dark:hover:border-stone-500"
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -573,7 +625,7 @@ function StyleTile({
         alt=""
         className="absolute inset-0 h-full w-full object-cover"
       />
-      <span className="absolute inset-x-0 bottom-0 bg-black/55 py-1 text-white">
+      <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-white lg:py-1">
         {name}
       </span>
     </button>
