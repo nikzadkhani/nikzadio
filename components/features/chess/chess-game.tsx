@@ -37,6 +37,49 @@ import { cn } from "@/utils/cn";
 type Color = "w" | "b";
 type Outcome = { text: string; result: "win" | "loss" | "draw" };
 
+const PIECE_NAMES: Record<string, string> = {
+  P: "pawn",
+  N: "knight",
+  B: "bishop",
+  R: "rook",
+  Q: "queen",
+  K: "king",
+};
+
+// The default pieces, named for screen readers ("White knight on g1"),
+// since the board's piece buttons otherwise have no accessible name.
+const NAMED_PIECES: typeof defaultPieces = {};
+Object.keys(defaultPieces).forEach((key) => {
+  const render = defaultPieces[key];
+  const color = key[0] === "w" ? "White" : "Black";
+  NAMED_PIECES[key] = (props) => (
+    <div
+      role="img"
+      aria-label={`${color} ${PIECE_NAMES[key[1]]}${props?.square ? ` on ${props.square}` : ""}`}
+      style={{ width: "100%", height: "100%" }}
+    >
+      {render(props)}
+    </div>
+  );
+});
+
+/** A few legal moves to suggest after a typo, mixing pieces and pawns. */
+export function exampleMoves(game: Chess): string[] {
+  const legal = game.moves();
+  const pieces = legal.filter((m) => /^[NBRQK]/.test(m));
+  const pawns = legal.filter((m) => /^[a-h]/.test(m));
+  const castles = legal.filter((m) => m.startsWith("O-O"));
+  return [...pawns.slice(0, 1), ...pieces.slice(0, 1), ...castles.slice(0, 1)]
+    .concat(legal)
+    .filter((m, i, all) => all.indexOf(m) === i)
+    .slice(0, 3);
+}
+
+function orList(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+}
+
 const MIN_THINK_MS = 450; // so the reply doesn't land the instant you let go of a piece
 const PROMOTIONS = [
   { p: "q", name: "Queen" },
@@ -336,8 +379,10 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
         setPromotion(null);
         sync();
       } else {
+        const examples = exampleMoves(gameRef.current);
         setTypedError(
-          `"${text}" isn't a legal move here. Try something like e4, Nf3 or O-O.`
+          `"${text}" isn't a legal move here.` +
+            (examples.length ? ` Try something like ${orList(examples)}.` : "")
         );
       }
     },
@@ -434,6 +479,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                   dropSquareStyle: {
                     boxShadow: "inset 0 0 0 3px rgba(15,118,110,0.8)",
                   },
+                  pieces: NAMED_PIECES,
                   animationDurationInMs: reducedMotion ? 0 : 150,
                   boardStyle: { touchAction: "none" },
                 }}

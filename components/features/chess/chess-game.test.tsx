@@ -10,7 +10,7 @@ import { readFileSync } from "fs";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Chess } from "chess.js";
-import { ChessGame, outcomeOf } from "./chess-game";
+import { ChessGame, exampleMoves, outcomeOf } from "./chess-game";
 
 const MODEL_BYTES = readFileSync(
   path.join(__dirname, "../../../public/chess", MODEL.file)
@@ -298,5 +298,25 @@ describe("ChessGame", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await ready();
     expect(f).toHaveBeenCalled();
+  });
+
+  it("names pieces for screen readers", async () => {
+    render(<ChessGame />);
+    await ready();
+    expect(
+      screen.getByRole("img", { name: "White knight on g1" })
+    ).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Black queen on d8" })).toBeTruthy();
+  });
+
+  it("suggests moves that are legal for the side to move", () => {
+    const g = new Chess();
+    g.move("e4");
+    const examples = exampleMoves(g);
+    expect(examples.length).toBe(3);
+    examples.forEach((m) => expect(g.moves()).toContain(m));
+    expect(examples).not.toContain("e4");
+    const mated = new Chess("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1");
+    expect(exampleMoves(mated)).toEqual([]);
   });
 });
