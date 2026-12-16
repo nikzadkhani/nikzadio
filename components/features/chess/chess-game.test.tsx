@@ -277,6 +277,18 @@ describe("ChessGame", () => {
     );
   });
 
+  it("shows download progress with real numbers while the model loads", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {}))
+    );
+    render(<ChessGame />);
+    expect(
+      screen.getByText("Downloading my brain, 0.0 of 1.2 MB")
+    ).toBeTruthy();
+    await statusIs("Your move."); // you can move first while it loads
+  });
+
   it("explains a failed model download and recovers on retry", async () => {
     const f = serveModel(false);
     render(<ChessGame />);

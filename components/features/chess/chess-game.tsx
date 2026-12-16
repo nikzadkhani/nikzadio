@@ -12,6 +12,7 @@ import {
 } from "react";
 import {
   Chessboard,
+  defaultPieces,
   type PieceDropHandlerArgs,
   type SquareHandlerArgs,
 } from "react-chessboard";
@@ -21,6 +22,7 @@ import {
   DockDivider,
   Stage,
   StatChip,
+  motion,
 } from "@/features/playground";
 import {
   BOT_TEMPERATURE,
@@ -42,7 +44,6 @@ const PROMOTIONS = [
   { p: "b", name: "Bishop" },
   { p: "n", name: "Knight" },
 ] as const;
-const GLYPH: Record<string, string> = { q: "♛", r: "♜", b: "♝", n: "♞" };
 
 const LIGHT = "#e7e5e4"; // stone-200
 const DARK = "#a8a29e"; // stone-400
@@ -99,6 +100,20 @@ export function parseTypedMove(game: Chess, raw: string): Move | null {
   return null;
 }
 
+/** True when the visitor asks for reduced motion. False on the server and first paint. */
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduced(mq.matches);
+    const on = () => setReduced(mq.matches);
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
+  return reduced;
+}
+
 function kingSquare(game: Chess, color: Color): Square | null {
   for (const row of game.board())
     for (const sq of row)
@@ -107,7 +122,8 @@ function kingSquare(game: Chess, color: Color): Square | null {
 }
 
 export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
-  const { status: modelStatus, evaluate, retry } = useMaia();
+  const { status: modelStatus, evaluate, retry, loaded, total } = useMaia();
+  const reducedMotion = useReducedMotion();
   const gameRef = useRef(new Chess(initialFen));
   const [fen, setFen] = useState(gameRef.current.fen()); // re-render trigger; the game lives in the ref
   const [player, setPlayer] = useState<Color>("w");
@@ -380,7 +396,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
         ? "Something went wrong on my side. Try a new game."
         : thinking || (!myTurn && modelStatus === "loading")
           ? modelStatus === "loading"
-            ? "Loading my brain (1.2 MB)…"
+            ? "Getting ready…"
             : "Thinking…"
           : game.inCheck()
             ? "Check. Your move."
@@ -395,7 +411,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
       <Stage label="Chess board">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <div className="relative mx-auto w-full max-w-[min(36rem,max(18rem,calc(100svh-12rem)))]">
-            <div className="overflow-hidden rounded-xl shadow-sm ring-1 ring-stone-300 dark:ring-stone-700">
+            <div className="overflow-hidden rounded-lg">
               <Chessboard
                 options={{
                   id: "play-nikzad",
@@ -418,7 +434,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                   dropSquareStyle: {
                     boxShadow: "inset 0 0 0 3px rgba(15,118,110,0.8)",
                   },
-                  animationDurationInMs: 180,
+                  animationDurationInMs: reducedMotion ? 0 : 150,
                   boardStyle: { touchAction: "none" },
                 }}
               />
@@ -428,9 +444,9 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                 role="dialog"
                 aria-label="Promote your pawn"
                 onKeyDown={(e) => e.key === "Escape" && setPromotion(null)}
-                className="absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-stone-900/50 backdrop-blur-[2px]"
+                className="absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-stone-900/50"
               >
-                <div className="rounded-2xl border border-stone-200 bg-white p-3 shadow-xl dark:border-stone-700 dark:bg-stone-900">
+                <div className="rounded-lg border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-900">
                   <p className="mb-2 px-1 text-sm font-medium text-stone-900 dark:text-stone-50">
                     Promote to
                   </p>
@@ -443,20 +459,23 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                         aria-label={name}
                         onClick={() => tryMove(promotion.from, promotion.to, p)}
                         className={cn(
-                          "flex size-14 items-center justify-center rounded-xl border border-stone-200 text-4xl leading-none transition-colors hover:border-teal-700 hover:bg-teal-50 dark:border-stone-700 dark:hover:bg-teal-950",
-                          player === "w"
-                            ? "text-stone-50 [text-shadow:0_0_2px_#000,0_0_1px_#000]"
-                            : "text-stone-900 dark:text-stone-950 dark:[text-shadow:0_0_2px_#fff]"
+                          motion,
+                          "flex size-14 items-center justify-center rounded-lg border border-stone-200 bg-stone-100 p-1 hover:border-stone-900 dark:border-stone-700 dark:bg-stone-300 dark:hover:border-stone-50"
                         )}
                       >
-                        <span aria-hidden>{GLYPH[p]}</span>
+                        <span aria-hidden className="block size-full">
+                          {defaultPieces[`${player}${p.toUpperCase()}`]()}
+                        </span>
                       </button>
                     ))}
                   </div>
                   <button
                     type="button"
                     onClick={() => setPromotion(null)}
-                    className="mt-2 w-full rounded-lg py-1.5 text-sm text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                    className={cn(
+                      motion,
+                      "mt-2 w-full rounded-lg py-1.5 text-sm text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                    )}
                   >
                     Cancel
                   </button>
@@ -467,7 +486,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
 
           <div className="flex min-w-0 flex-col gap-4 pb-6 lg:pb-8">
             <div>
-              <p className="font-mono text-[11px] tracking-wide text-stone-500 uppercase dark:text-stone-400">
+              <p className="text-sm text-stone-500 dark:text-stone-400">
                 {over
                   ? "Game over"
                   : `You're ${player === "w" ? "white" : "black"}`}
@@ -486,14 +505,33 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                 <button
                   type="button"
                   onClick={retry}
-                  className="mt-2 rounded-full bg-teal-700 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-teal-600"
+                  className={cn(
+                    motion,
+                    "mt-2 rounded-full bg-teal-700 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-teal-600"
+                  )}
                 >
                   Try again
                 </button>
               )}
+              {modelStatus === "loading" && (
+                <div className="mt-2 space-y-1">
+                  <div className="h-0.5 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800">
+                    <div
+                      className="h-full bg-stone-900 dark:bg-stone-100"
+                      style={{
+                        width: `${Math.min(100, (loaded / total) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-xs text-stone-500 tabular-nums dark:text-stone-400">
+                    Downloading my brain, {(loaded / 1e6).toFixed(1)} of{" "}
+                    {(total / 1e6).toFixed(1)} MB
+                  </p>
+                </div>
+              )}
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-x-5 gap-y-1">
               <StatChip label="Moves" value={Math.ceil(history.length / 2)} />
               <StatChip
                 label="Model"
@@ -509,7 +547,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
             </div>
 
             {showPicks && (
-              <div className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900/60">
+              <div className="border-t border-stone-200 pt-3 dark:border-stone-800">
                 <p className="mb-2 text-sm font-semibold text-stone-900 dark:text-stone-50">
                   What I&apos;d play here
                 </p>
@@ -544,7 +582,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
             )}
 
             <div className="min-h-0 flex-1">
-              <p className="mb-1.5 font-mono text-[11px] tracking-wide text-stone-500 uppercase dark:text-stone-400">
+              <p className="mb-1.5 text-sm text-stone-500 dark:text-stone-400">
                 Moves
               </p>
               {movePairs.length === 0 ? (
@@ -574,7 +612,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
             <form onSubmit={onTyped} className="space-y-1">
               <label
                 htmlFor="typed-move"
-                className="font-mono text-[11px] tracking-wide text-stone-500 uppercase dark:text-stone-400"
+                className="text-sm text-stone-500 dark:text-stone-400"
               >
                 Or type a move
               </label>
@@ -589,12 +627,15 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                   spellCheck={false}
                   aria-describedby={typedError ? "typed-move-error" : undefined}
                   disabled={over}
-                  className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-3.5 py-1.5 font-mono text-base text-stone-900 placeholder:text-stone-400 focus:border-teal-700 focus:outline-none sm:text-sm dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+                  className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-mono text-base text-stone-900 placeholder:text-stone-400 focus:border-teal-700 focus:outline-none sm:text-sm dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
                 />
                 <button
                   type="submit"
                   disabled={over || !typed.trim()}
-                  className="rounded-full bg-stone-900 px-3.5 py-1.5 text-sm font-medium text-white disabled:opacity-40 dark:bg-stone-100 dark:text-stone-900"
+                  className={cn(
+                    motion,
+                    "rounded-full bg-stone-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-40 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
+                  )}
                 >
                   Play
                 </button>
