@@ -13,6 +13,7 @@ export default function FrozenLakePage() {
   return (
     <ExperienceShell
       slug="frozen-lake"
+      source="https://github.com/nikzadkhani/Q-Learning-with-Frozen-Lake"
       lede={
         <p>
           In 2021 I wrote an agent that learns to cross a frozen lake. Draw some
@@ -38,15 +39,6 @@ export default function FrozenLakePage() {
             On slippery ice a move goes where the agent meant only a third of
             the time, so even a perfect agent loses sometimes. Next to its odds
             you can see the best odds any agent could get on that lake.
-          </p>
-          <p>
-            <a
-              href="https://github.com/nikzadkhani/Q-Learning-with-Frozen-Lake"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              The 2021 code on GitHub
-            </a>
           </p>
         </HowItWorks>
       }
