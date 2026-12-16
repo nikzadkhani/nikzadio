@@ -428,7 +428,7 @@ export function FrozenLakePlayground() {
             <div
               role="grid"
               aria-label={`Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`}
-              className="grid touch-none gap-[2px] rounded-xl border border-stone-300 bg-stone-300 p-[2px] select-none dark:border-stone-700 dark:bg-stone-800"
+              className="grid touch-none gap-[2px] rounded-lg border border-stone-300 bg-stone-300 p-[2px] select-none dark:border-stone-700 dark:bg-stone-800"
               style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
@@ -799,7 +799,7 @@ function MoveValues({
     1: "col-start-2 row-start-3",
   };
   return (
-    <div className="mt-4 min-h-[7.5rem] rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] leading-snug text-stone-600 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-400 pointer-coarse:hidden">
+    <div className="mt-3 min-h-[7.5rem] text-[13px] leading-snug text-stone-600 dark:text-stone-400 pointer-coarse:hidden">
       {show ? (
         <>
           <div className="text-[11px] text-stone-500">
