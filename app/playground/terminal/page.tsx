@@ -5,7 +5,7 @@ import { renderTerminal } from "@/lib/terminal";
 
 export const metadata: Metadata = {
   title: "Terminal",
-  description: "nikzad.io as coloured text, for curl.",
+  description: "Run curl on nikzad.io and get the site as coloured text.",
   alternates: { canonical: "/playground/terminal" },
 };
 
@@ -13,6 +13,7 @@ export default function TerminalPage() {
   return (
     <ExperienceShell
       slug="terminal"
+      source="https://github.com/nikzadkhani/nikzadio/blob/main/lib/terminal.ts"
       lede={<p>Run curl on nikzad.io and you get the site as coloured text.</p>}
       notes={
         <HowItWorks>
