@@ -1391,8 +1391,8 @@ function WhyItWorks({
       </p>
       <p>
         Each arrow points to the move worth the most, so following the arrows
-        from S runs downhill to the igloo. The line traces that route and turns
-        green once it gets there.
+        from the start runs downhill to the igloo. The line traces that route
+        and turns green once it gets there.
       </p>
       {fewest !== null && (
         <p>
