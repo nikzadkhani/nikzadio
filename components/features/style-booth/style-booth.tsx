@@ -394,7 +394,7 @@ export function StyleBooth() {
                 </div>
                 <button
                   type="button"
-                  className="absolute bottom-3 left-3 rounded-full border border-stone-200 bg-white/85 px-3 py-1.5 text-xs font-medium text-stone-800 backdrop-blur select-none hover:bg-white dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100"
+                  className="absolute bottom-3 left-3 rounded-full border border-stone-200 bg-white/85 px-3 py-1.5 text-xs font-medium text-stone-800 backdrop-blur select-none hover:bg-white dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:bg-stone-800"
                   onPointerDown={() => setComparing(true)}
                   onPointerUp={() => setComparing(false)}
                   onPointerLeave={() => setComparing(false)}
