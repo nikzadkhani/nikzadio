@@ -144,9 +144,20 @@ export function StyleBooth() {
         if (!stylePic) return;
 
         if (!loaded.current) setStatus({ kind: "loading", progress: 0 });
-        const nets = await loadNets((p) =>
-          setStatus({ kind: "loading", progress: p })
-        );
+        let nets;
+        try {
+          nets = await loadNets((p) =>
+            setStatus({ kind: "loading", progress: p })
+          );
+        } catch (e) {
+          console.error(e);
+          setStatus({
+            kind: "error",
+            message:
+              "The painter didn't finish downloading. Check your connection and try again.",
+          });
+          return;
+        }
         loaded.current = true;
         setStatus({ kind: "painting" });
         await nextPaint();
@@ -416,12 +427,19 @@ export function StyleBooth() {
             )}
 
             {status.kind === "error" && (
-              <p
+              <div
                 role="alert"
-                className="absolute inset-x-4 bottom-4 rounded-xl bg-red-50 px-3 py-2 text-center text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
+                className="absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl bg-red-50 px-3 py-2 text-center text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
               >
-                {status.message}
-              </p>
+                <span>{status.message}</span>
+                <button
+                  type="button"
+                  onClick={run}
+                  className="font-medium underline underline-offset-4"
+                >
+                  Try again
+                </button>
+              </div>
             )}
 
             {working && (
@@ -429,7 +447,22 @@ export function StyleBooth() {
                 role="status"
                 className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/70 backdrop-blur-sm dark:bg-stone-950/70"
               >
-                <div className="h-1 w-40 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800">
+                <div
+                  role="progressbar"
+                  aria-label={
+                    status.kind === "loading"
+                      ? "Downloading the painter"
+                      : "Painting"
+                  }
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={
+                    status.kind === "loading"
+                      ? Math.round(status.progress * 100)
+                      : undefined
+                  }
+                  className="h-1 w-40 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800"
+                >
                   <div
                     className={cn(
                       "h-full bg-teal-700 transition-all",
