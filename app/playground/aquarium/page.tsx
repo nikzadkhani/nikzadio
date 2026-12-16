@@ -22,8 +22,8 @@ export default function AquariumPage() {
       }
       meta={
         <>
-          <div>WebGL 1 · no 3D library</div>
-          <div>2021 models, 2026 lighting</div>
+          <p>WebGL 1, no 3D library</p>
+          <p>2021 models, 2026 lighting</p>
         </>
       }
       notes={

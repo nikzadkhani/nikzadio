@@ -9,12 +9,20 @@ const spies: { mockRestore: () => void }[] = [];
 afterEach(() => {
   spies.splice(0).forEach((s) => s.mockRestore());
 });
-const stubContext = (value: unknown) =>
-  spies.push(
-    vi
-      .spyOn(HTMLCanvasElement.prototype, "getContext")
-      .mockReturnValue(value as RenderingContext)
-  );
+// getContext has one overload per context type, so its spy is typed loosely
+// here: each test hands back whatever stand-in it needs (null, a fake GL).
+type ContextSpy = {
+  mockReturnValue: (value: unknown) => unknown;
+  mockRestore: () => void;
+};
+const stubContext = (value: unknown) => {
+  const spy = vi.spyOn(
+    HTMLCanvasElement.prototype,
+    "getContext"
+  ) as unknown as ContextSpy;
+  spy.mockReturnValue(value);
+  spies.push(spy);
+};
 
 describe("Aquarium", () => {
   it("explains itself when the browser can draw nothing, and keeps the controls", async () => {
@@ -68,7 +76,10 @@ describe("Aquarium", () => {
     expect(screen.queryByRole("slider")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "2021" }));
     expect(screen.queryByRole("slider")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Abyss" }));
+    const lagoon = screen.getByRole("radio", { name: "Lagoon" });
+    fireEvent.click(lagoon);
+    expect(lagoon.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radiogroup", { name: "Face-lift" })).toBeTruthy();
     expect(
       screen
         .getByRole("button", { name: "Compare" })

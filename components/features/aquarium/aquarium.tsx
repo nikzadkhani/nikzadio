@@ -15,6 +15,7 @@ import {
   DockButton,
   DockDivider,
   InfoCard,
+  Segmented,
   Stage,
   StatChip,
 } from "@/features/playground";
@@ -464,13 +465,14 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
           : newLook;
     return LOOKS[id].ink === "dark";
   };
+  // A plain caption on the water, in sentence case: no pill (DESIGN.md).
   const label = (side: "left" | "right", text: string) => (
     <span
       className={cn(
-        "pointer-events-none rounded-full px-2.5 py-1 font-mono text-[11px] tracking-wide uppercase backdrop-blur-sm",
+        "pointer-events-none text-xs font-medium",
         darkInk(side)
-          ? "bg-white/70 text-stone-700"
-          : "bg-black/35 text-white/90"
+          ? "text-stone-800 [text-shadow:0_1px_2px_rgb(255_255_255/0.7)]"
+          : "text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.7)]"
       )}
     >
       {text}
@@ -481,36 +483,21 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     <div className="space-y-6">
       <div>
         <Stage label="Aquarium" className="p-3 sm:p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-            <div
-              role="group"
-              aria-label="Face-lift style"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              <span className="mr-1 font-mono text-[11px] tracking-wide text-stone-500 uppercase dark:text-stone-400">
-                Face-lift
-              </span>
-              {NEW_LOOKS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={newLook === id}
-                  onClick={() => {
-                    setPickedLook(id);
-                    if (mode === "2021") setMode("compare");
-                  }}
-                  className={cn(
-                    "min-h-8 rounded-full border px-3 text-xs font-medium transition-colors",
-                    newLook === id
-                      ? "border-teal-700 bg-teal-700 text-white"
-                      : "border-stone-300 text-stone-700 hover:border-stone-500 dark:border-stone-700 dark:text-stone-300 dark:hover:border-stone-500"
-                  )}
-                >
-                  {LOOKS[id].label}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-1.5" aria-live="off">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-1">
+            <Segmented
+              label="Face-lift"
+              value={newLook}
+              options={NEW_LOOKS.map((id) => ({
+                value: id,
+                label: LOOKS[id].label,
+              }))}
+              onChange={(id) => {
+                setPickedLook(id);
+                if (mode === "2021") setMode("compare");
+              }}
+              className="w-full max-w-xs sm:w-64"
+            />
+            <div className="flex flex-wrap gap-x-5 gap-y-1" aria-live="off">
               <StatChip label="Fish" value={stats.fish} />
               <StatChip
                 label="Fed"
@@ -524,7 +511,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
           <div
             ref={wrapRef}
             data-name="aquarium-tank"
-            className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-black select-none sm:aspect-[16/9]"
+            className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-black select-none sm:aspect-[16/9]"
             onPointerMove={onPointerMove}
             onPointerLeave={onPointerLeave}
           >
@@ -544,11 +531,6 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             )}
             {!failed && (
               <>
-                {simple && (
-                  <p className="pointer-events-none absolute bottom-3 left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white backdrop-blur-sm">
-                    No WebGL here, so this is a simpler drawing
-                  </p>
-                )}
                 <div className="absolute top-3 left-3">
                   {label("left", mode === "new" ? look.label : "2021")}
                 </div>
@@ -582,7 +564,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
                       aria-valuenow={Math.round(split * 100)}
                       aria-valuetext={`${Math.round(split * 100)}% shows 2021`}
                       onKeyDown={onHandleKey}
-                      className="absolute top-1/2 left-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-black/10 bg-white text-stone-700 shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+                      className="absolute top-1/2 left-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-black/10 bg-white text-stone-700 outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
                     >
                       <svg
                         aria-hidden
@@ -652,6 +634,11 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             Math
           </DockButton>
         </Dock>
+        {simple && !failed && (
+          <p className="mt-3 text-center text-xs text-stone-500 dark:text-stone-400">
+            This browser has no WebGL, so the tank is drawn more simply here.
+          </p>
+        )}
         <p className="sr-only" aria-live="polite">
           {announce}
         </p>
@@ -668,7 +655,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
               . The lit fish is the one shown. Its tail is a child of its body,
               so it adds its own Ry on top.
             </p>
-            <pre className="overflow-x-auto rounded-xl bg-stone-100 p-3 font-mono text-[12px] leading-5 text-stone-800 dark:bg-stone-950 dark:text-stone-200">
+            <pre className="overflow-x-auto rounded-lg bg-stone-100 p-3 font-mono text-[12px] leading-5 text-stone-800 dark:bg-stone-950 dark:text-stone-200">
               {matrixText || "Waiting for the next frame…"}
             </pre>
           </InfoCard>
