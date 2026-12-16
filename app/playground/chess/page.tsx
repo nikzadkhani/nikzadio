@@ -13,6 +13,7 @@ export default function ChessPage() {
   return (
     <ExperienceShell
       slug="chess"
+      source="https://github.com/nikzadkhani/nikzadio/tree/main/lib/chess"
       lede={
         <p>
           A bot that learned from every chess.com game I&apos;ve played since
