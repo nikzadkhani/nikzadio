@@ -90,6 +90,9 @@ describe("FrozenLakePlayground", () => {
       // From the start, right and down both lie on shortest routes.
       expect(Math.max(values[1], values[2])).toBe(Math.max(...values));
       fireEvent.blur(start);
+      expect(
+        screen.getByText(/Point at a square it has visited/)
+      ).toBeDefined();
       expect(screen.getByText(/traces the shortest safe route/)).toBeDefined();
     });
 

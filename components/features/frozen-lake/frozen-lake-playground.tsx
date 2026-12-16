@@ -445,14 +445,14 @@ export function FrozenLakePlayground() {
           >
             {status}
           </p>
-          <MoveValues
-            idx={inspectIdx}
-            size={size}
-            lake={lake}
-            agent={agent}
-            best={policy}
-            shrink={shrink}
-          />
+          <p className="mt-2 text-[13px] leading-snug text-stone-500 dark:text-stone-400">
+            Reaching the flag is worth 1, and each extra move cuts that by{" "}
+            {shrink}%, so squares nearer the flag are worth more and show a
+            deeper blue. Every arrow points to the move worth the most, so
+            following them from S traces the{" "}
+            {lake.slippery ? "safest" : "shortest safe"} route, drawn as a line
+            that turns green once it reaches the flag.
+          </p>
         </div>
 
         {/* Controls */}
@@ -537,6 +537,14 @@ export function FrozenLakePlayground() {
               Clear holes
             </button>
           </div>
+
+          <MoveValues
+            idx={inspectIdx}
+            size={size}
+            lake={lake}
+            agent={agent}
+            best={policy}
+          />
         </div>
       </div>
 
@@ -557,9 +565,11 @@ export function FrozenLakePlayground() {
                 : "None yet"
           }
           note={
-            reachable && fewest !== null
-              ? `fewest possible ${fewest}`
-              : undefined
+            !reachable || fewest === null
+              ? undefined
+              : lake.slippery
+                ? `if it never slipped; fewest is ${fewest}`
+                : `fewest possible ${fewest}`
           }
         />
         <Stat
@@ -732,30 +742,32 @@ function MoveValues({
   lake,
   agent,
   best,
-  shrink,
 }: {
   idx: number | null;
   size: number;
   lake: Lake;
   agent: Agent;
   best: Int32Array;
-  shrink: number;
 }) {
   const cell = idx === null ? null : lake.cells[idx];
   const show =
     idx !== null && (cell === "F" || cell === "S") && agent.visits[idx] > 0;
+  // Laid out like a compass: up on top, down below, left and right beside.
+  const spots: Record<number, string> = {
+    3: "col-start-2 row-start-1",
+    0: "col-start-1 row-start-2",
+    2: "col-start-3 row-start-2",
+    1: "col-start-2 row-start-3",
+  };
   return (
-    <div
-      className="mt-3 min-h-[4.5rem] rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] leading-snug text-stone-600 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-400"
-      aria-live="polite"
-    >
+    <div className="min-h-[7.5rem] rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] leading-snug text-stone-600 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-400">
       {show ? (
         <>
           <div className="text-[11px] text-stone-500">
             Row {Math.floor(idx / size) + 1}, column {(idx % size) + 1}: what
             each move is worth
           </div>
-          <div className="mt-1 grid grid-cols-4 gap-2 font-mono tabular-nums">
+          <div className="mt-1 grid grid-cols-3 grid-rows-3 gap-0.5 text-center font-mono text-xs tabular-nums">
             {ARROW_GLYPHS.map((glyph, a) => {
               const tried = agent.tries[idx * 4 + a] > 0;
               const chosen = best[idx] === a;
@@ -764,13 +776,14 @@ function MoveValues({
                   key={a}
                   data-testid={`move-${a}`}
                   className={cn(
-                    "rounded-md px-1.5 py-0.5",
+                    "rounded-md py-0.5",
+                    spots[a],
                     chosen
                       ? "bg-emerald-100 font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
                       : ""
                   )}
                 >
-                  {glyph} {tried ? agent.q[idx * 4 + a].toFixed(2) : "untried"}
+                  {glyph} {tried ? agent.q[idx * 4 + a].toFixed(3) : "untried"}
                 </div>
               );
             })}
@@ -782,12 +795,10 @@ function MoveValues({
           </div>
         </>
       ) : (
-        <p>
-          Reaching the flag is worth 1, and each extra move cuts that by{" "}
-          {shrink}%, so squares nearer the flag are worth more and show a deeper
-          blue. Every arrow points to the move worth the most, so following them
-          from S traces the {lake.slippery ? "safest" : "shortest safe"} route:
-          the green line. Hover a square to see its numbers.
+        <p className="text-[12px] text-stone-500">
+          {agent.episodes > 0
+            ? "Point at a square it has visited to see what each move from there is worth."
+            : "Once it has trained, point at a square to see what each move from there is worth."}
         </p>
       )}
     </div>
