@@ -23,6 +23,15 @@ export type Experiment = {
 
 export const experiments: Experiment[] = [
   {
+    slug: "chess",
+    title: "Play me at chess",
+    eyebrow: "Imitation learning · 13,979 games",
+    blurb:
+      "Play chess against a bot that plays like me, and keep a running count of your wins.",
+    art: "chess",
+    live: true,
+  },
+  {
     slug: "frozen-lake",
     title: "Frozen Lake",
     eyebrow: "Reinforcement learning",
@@ -31,7 +40,6 @@ export const experiments: Experiment[] = [
     art: "lake",
     live: true,
   },
-
   {
     slug: "style-booth",
     title: "Style booth",
@@ -41,7 +49,6 @@ export const experiments: Experiment[] = [
     art: "paint",
     live: true,
   },
-
   {
     slug: "aquarium",
     title: "Aquarium",
@@ -51,23 +58,12 @@ export const experiments: Experiment[] = [
     art: "tank",
     live: true,
   },
-
   {
     slug: "wordle",
     title: "Wordle solvers",
     eyebrow: "Statistics",
     blurb: "Play a round of Wordle, then see how ten solvers did on your word.",
     art: "terminal",
-    live: true,
-  },
-
-  {
-    slug: "chess",
-    title: "Play me at chess",
-    eyebrow: "Imitation learning · 13,979 games",
-    blurb:
-      "Play chess against a bot that plays like me, and keep a running count of your wins.",
-    art: "chess",
     live: true,
   },
 ];

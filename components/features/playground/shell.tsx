@@ -49,7 +49,7 @@ export function ExperienceShell({
           <Link href={PLAYGROUND_PATH} className={cn(motion, smallLink)}>
             <span
               aria-hidden
-              className={cn(motion, "inline-block group-hover:-translate-x-1")}
+              className={cn(nudge, "left-0 group-hover:-left-1")}
             >
               ←
             </span>
@@ -66,8 +66,8 @@ export function ExperienceShell({
               <span
                 aria-hidden
                 className={cn(
-                  motion,
-                  "inline-block group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  nudge,
+                  "top-0 left-0 group-hover:-top-0.5 group-hover:left-0.5"
                 )}
               >
                 ↗
@@ -100,6 +100,12 @@ export function ExperienceShell({
   );
 }
 
+// Arrows nudge with left and top, not transform. Safari puts a transformed
+// element on its own layer, and when the page changes mid-nudge it can
+// leave a sliver of the arrow behind on the next page.
+const nudge =
+  "relative inline-block transition-[left,top] duration-150 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
+
 const smallLink =
   "group inline-flex items-baseline gap-1.5 text-sm text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100";
 
@@ -125,8 +131,8 @@ function Neighbour({
           <span
             aria-hidden
             className={cn(
-              motion,
-              "mr-1.5 inline-block group-hover:-translate-x-1 group-focus-visible:-translate-x-1"
+              nudge,
+              "left-0 mr-1.5 group-hover:-left-1 group-focus-visible:-left-1"
             )}
           >
             ←
@@ -137,8 +143,8 @@ function Neighbour({
           <span
             aria-hidden
             className={cn(
-              motion,
-              "ml-1.5 inline-block group-hover:translate-x-1 group-focus-visible:translate-x-1"
+              nudge,
+              "left-0 ml-1.5 group-hover:left-1 group-focus-visible:left-1"
             )}
           >
             →
