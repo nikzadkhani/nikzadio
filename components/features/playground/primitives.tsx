@@ -44,6 +44,9 @@ export function Stage({
 /**
  * The controls for an experiment: a plain row of buttons right under its
  * <Stage>, styled like the buttons on the home page. Wraps on small screens.
+ *
+ * @deprecated Put the game in a PlayCard with its controls in the rail
+ * (controls.tsx). Kept until every page has moved.
  */
 export function Dock({
   children,
@@ -97,6 +100,7 @@ export function dockButtonClass({
   );
 }
 
+/** @deprecated Use ActionButton, IconButton or Toggle from controls.tsx. */
 export function DockButton({
   variant = "default",
   pressed,
@@ -178,6 +182,8 @@ export function InfoCard({
 /**
  * Pick one of a few options, like a lake size or a colour scheme. A radio
  * group, so arrow keys move between options.
+ *
+ * @deprecated Use Choice from controls.tsx, which fits the PlayCard rail.
  */
 export function Segmented<T extends string>({
   label,

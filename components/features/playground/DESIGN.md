@@ -29,12 +29,12 @@ identical everywhere, and only what sits inside the stage changes.
 
 ## Who owns what
 
-| Layer       | Owner           | What it is                                                                                            |
-| ----------- | --------------- | ----------------------------------------------------------------------------------------------------- |
-| Site chrome | the site        | Top nav, theme, fonts. Unchanged by the Playground.                                                   |
-| Frame       | `playground/`   | Hub gallery, back link, code link, title, lede, notes, previous and next.                             |
-| Controls    | `playground/`   | `Stage`, `Dock`, `DockButton`, `StatChip` (a plain readout), `InfoCard` (a ruled note), `HowItWorks`. |
-| Instrument  | each experiment | What is drawn inside the `Stage`: the grid, the canvas, the terminal text.                            |
+| Layer       | Owner           | What it is                                                                                                          |
+| ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Site chrome | the site        | Top nav, theme, fonts. Unchanged by the Playground.                                                                 |
+| Frame       | `playground/`   | Hub gallery, back link, code link, title, lede, notes, previous and next.                                           |
+| Controls    | `playground/`   | `PlayCard`, `ActionButton`, `IconButton`, `Toggle`, `Choice`, `ChoiceSelect`, `Readouts`, `InfoCard`, `HowItWorks`. |
+| Instrument  | each experiment | What is drawn inside the `Stage`: the grid, the canvas, the terminal text.                                          |
 
 An experiment page should only compose these pieces. If it needs a new kind
 of control, add it to `primitives.tsx` so every experiment can use it, rather
@@ -65,8 +65,8 @@ than styling one locally.
   put in cards.
 - The stage is the only filled surface: 12px corners, a hairline border, no
   shadow. Anything nested inside it uses 8px corners or none.
-- Pills are for buttons only. The `Dock` is a plain row of them under the
-  stage, not a floating bar. Readouts and labels are plain text.
+- Controls live inside the game's `PlayCard`, never in a loose row under
+  it. See "Controls" below. Readouts and labels are plain text.
 - No fake window chrome (traffic-light dots), no gradients, no glow, no
   illustrations standing in for the real thing.
 
@@ -113,3 +113,37 @@ thing is and how to play with it, and nothing about our choices.
 - No stock words: seamless, effortless, delightful, simply, just, explore,
   dive in, journey.
 - No facts row under the lede. If a fact matters, it goes in a sentence.
+
+## Controls
+
+Every game sits in a `PlayCard` (`controls.tsx`): one surface with the game
+on the left and a 15rem rail of controls on the right. Under `lg` the rail
+moves under the game, still inside the card. The old `Stage` + `Dock` pair
+is deprecated and goes away once every page has moved.
+
+Pick the control by what it does, so each kind looks different:
+
+| It…                              | Use                                  | Looks like                    |
+| -------------------------------- | ------------------------------------ | ----------------------------- |
+| does something once              | `ActionButton`                       | small rounded rectangle       |
+| does something known by a symbol | `IconButton` (flag to resign, pause) | 32px square, tooltip = label  |
+| is a setting that is on or off   | `Toggle`                             | name with a switch beside it  |
+| picks one of two to four         | `Choice`                             | segmented control             |
+| picks one of five or more        | `ChoiceSelect`                       | native dropdown               |
+| shows a live number              | `Readouts`                           | label left, mono number right |
+
+- One `primary` ActionButton per game: the thing to press first. Everything
+  else is `secondary`, or `quiet` for small undo-like actions.
+- A setting that changes the look of the whole game is a choice, not a
+  switch. The aquarium's Original is a theme, next to Reef, Kelp and Deep
+  sea.
+- Order the rail: the main action first, then choices, then switches under
+  a "Show" group, then readouts at the bottom (or the top, when the score is
+  the point, as in chess).
+- Write labels as short plain names. A switch names the thing it shows
+  ("Shark", "Sounds"), not a command ("Show shark").
+- Games that listen for keys call `isControlKeyTarget(event.target)` first
+  and return early when it's true, so arrow keys in a `Choice` never also
+  steer the game. `Choice` stops its own arrow keys from bubbling too.
+- Preview builds have `/playground/controls`, which shows the old rows next
+  to the new card. It 404s on the live site.
