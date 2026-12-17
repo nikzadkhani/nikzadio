@@ -771,7 +771,7 @@ export function FrozenLakePlayground() {
             { value: "play", label: "Try it yourself" },
             { value: "learn", label: "Watch it learn" },
           ]}
-          className="mx-auto mb-3 w-fit"
+          className="mx-auto mb-3 w-full max-w-[17rem]"
         />
         <p className="mx-auto mb-4 max-w-[30rem] text-center text-sm text-stone-600 dark:text-stone-300">
           {playing
