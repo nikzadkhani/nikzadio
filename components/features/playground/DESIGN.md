@@ -117,7 +117,7 @@ thing is and how to play with it, and nothing about our choices.
 ## Controls
 
 Every game sits in a `PlayCard` (`controls.tsx`): one surface with the game
-on the left and a 15rem rail of controls on the right. Under `lg` the rail
+on the left and a 16rem rail of controls on the right. Under `lg` the rail
 moves under the game, still inside the card. The old `Stage` + `Dock` pair
 is deprecated and goes away once every page has moved.
 

@@ -306,10 +306,10 @@ export function ControlsDemo() {
                     { label: "Draws", value: 1 },
                   ]}
                 />
+                <ActionButton variant="primary" block>
+                  New game
+                </ActionButton>
                 <ControlRow>
-                  <ActionButton variant="primary" className="flex-1">
-                    New game
-                  </ActionButton>
                   <IconButton label="Take back a move">{icon.undo}</IconButton>
                   <IconButton label="Flip the board">{icon.flip}</IconButton>
                   <IconButton label="Resign">{icon.flag}</IconButton>

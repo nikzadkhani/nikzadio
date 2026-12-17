@@ -44,7 +44,7 @@ export function PlayCard({
       data-name="pg-playcard"
       className={cn(
         "overflow-hidden rounded-xl border border-stone-200 bg-stone-50 dark:border-stone-800 dark:bg-[#141210]",
-        controls && "lg:grid lg:grid-cols-[minmax(0,1fr)_15rem]",
+        controls && "lg:grid lg:grid-cols-[minmax(0,1fr)_16rem]",
         className
       )}
     >
@@ -308,7 +308,7 @@ export function Choice<T extends string>({
       <div
         className={cn(
           "rounded-md bg-stone-200/70 p-0.5 dark:bg-stone-800/80",
-          // Four options don't fit one row of a 15rem rail, so they go two by two.
+          // Four options don't fit one row of the rail, so they go two by two.
           options.length > 3 ? "grid grid-cols-2 gap-0.5" : "flex"
         )}
       >
