@@ -6,12 +6,13 @@ import { cn } from "@/utils/cn";
 import {
   DockButton,
   Segmented,
+  motion,
   Stage,
   StatChip,
   dockButtonClass,
 } from "@/features/playground";
 import { SIZES, STYLE_SIZE, fitSize, stylize } from "./core";
-import { initBackend, loadNets } from "./engine";
+import { initBackend, loadNets, netsProgress } from "./engine";
 import { bitsPerPixel, quantize, toHex, type Rgb } from "./kmeans";
 
 type Picture = { source: CanvasImageSource; width: number; height: number };
@@ -33,13 +34,34 @@ export type Mode = "style" | "colors";
 export const COLORS_SIZE = 2048;
 export const COLOR_RANGE = { min: 2, max: 64 } as const;
 
+/**
+ * What the booth is doing. Waits that report their own progress (the model
+ * download) carry it; the rest carry a guess at how long they take, so the
+ * bar can fill at about the right pace.
+ */
 type Status =
   | { kind: "idle" }
+  | { kind: "opening"; what: "photo" | "style"; expectMs: number }
+  | { kind: "camera" }
   | { kind: "loading"; progress: number }
-  | { kind: "painting" }
-  | { kind: "error"; message: string };
+  | { kind: "painting"; expectMs: number; job: number }
+  | { kind: "error"; message: string; retry: boolean };
+
+/** First guesses at how long a picture takes, replaced once one finishes. */
+const FIRST_GUESS: Record<string, number> = {
+  "style:fast": 2500,
+  "style:sharp": 6000,
+  colors: 400,
+};
+
+const jobKey = (mode: Mode, quality: keyof typeof SIZES) =>
+  mode === "colors" ? "colors" : `style:${quality}`;
+
+/** A rough time to open a photo of this many bytes. */
+export const openGuess = (bytes: number) => Math.round(300 + bytes / 4000);
 
 type Result = {
+  photo: Picture;
   mode: Mode;
   ms: number;
   width: number;
@@ -168,6 +190,12 @@ export function StyleBooth() {
 
   const outRef = useRef<HTMLCanvasElement>(null);
   const origRef = useRef<HTMLCanvasElement>(null);
+  const previewRef = useRef<HTMLCanvasElement>(null);
+  const guesses = useRef({ ...FIRST_GUESS });
+  // How long to wait before redrawing after an input changes: sliders wait
+  // for the hand to settle, buttons and new photos go at once.
+  const delay = useRef(200);
+  const jobs = useRef(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const styleCache = useRef(new Map<string, Picture>());
   // The photo's pixels at Colors size, kept while only the color count moves.
@@ -177,7 +205,6 @@ export function StyleBooth() {
     data: ImageData;
   } | null>(null);
   const busy = useRef(false);
-  const loaded = useRef(false);
   const again = useRef(false);
   const latest = useRef({
     photo,
@@ -216,10 +243,16 @@ export function StyleBooth() {
   const paintStyle = useCallback(
     async (photo: Picture): Promise<Result | null> => {
       const { styleId, strength, quality } = latest.current;
+      const expectMs = guesses.current[jobKey("style", quality)];
+      const job = ++jobs.current;
+      setStatus({ kind: "painting", expectMs, job });
       const stylePic = await getStyle(styleId);
       if (!stylePic) return null;
 
-      if (!loaded.current) setStatus({ kind: "loading", progress: 0 });
+      const downloading = netsProgress() < 1;
+      if (downloading) {
+        setStatus({ kind: "loading", progress: netsProgress() });
+      }
       let nets;
       try {
         nets = await loadNets((p) =>
@@ -231,11 +264,15 @@ export function StyleBooth() {
           kind: "error",
           message:
             "The painter didn't finish downloading. Check your connection and try again.",
+          retry: true,
         });
         return null;
       }
-      loaded.current = true;
-      setStatus({ kind: "painting" });
+      setStatus({
+        kind: "painting",
+        expectMs,
+        job: downloading ? ++jobs.current : job,
+      });
       await nextPaint();
 
       const { width, height } = fitSize(
@@ -255,7 +292,7 @@ export function StyleBooth() {
       }
       const ms = performance.now() - t0;
       copyInto(origRef.current, contentCanvas);
-      return { mode: "style", ms, width, height };
+      return { photo, mode: "style", ms, width, height };
     },
     [getStyle]
   );
@@ -263,7 +300,11 @@ export function StyleBooth() {
   const paintColors = useCallback(
     async (photo: Picture): Promise<Result | null> => {
       const { colors } = latest.current;
-      setStatus({ kind: "painting" });
+      setStatus({
+        kind: "painting",
+        expectMs: guesses.current.colors,
+        job: ++jobs.current,
+      });
       await nextPaint();
 
       let src = colorSource.current;
@@ -293,6 +334,7 @@ export function StyleBooth() {
       }
       copyInto(origRef.current, src.canvas);
       return {
+        photo,
         mode: "colors",
         ms,
         width,
@@ -313,13 +355,14 @@ export function StyleBooth() {
     try {
       do {
         again.current = false;
-        const { photo, mode } = latest.current;
+        const { photo, mode, quality } = latest.current;
         if (!photo) return;
         const r =
           mode === "colors"
             ? await paintColors(photo)
             : await paintStyle(photo);
         if (!r) return;
+        guesses.current[jobKey(r.mode, quality)] = Math.max(150, r.ms * 1.3);
         setResult(r);
         setStatus({ kind: "idle" });
       } while (again.current);
@@ -329,6 +372,7 @@ export function StyleBooth() {
         kind: "error",
         message:
           "Something went wrong with this one. Try a smaller photo or reload.",
+        retry: true,
       });
     } finally {
       busy.current = false;
@@ -343,9 +387,32 @@ export function StyleBooth() {
       : `style:${styleId}:${strength}:${quality}:${customStyle?.url ?? ""}`;
   useEffect(() => {
     if (!photo) return;
-    const t = setTimeout(run, 200);
+    const t = setTimeout(run, delay.current);
+    delay.current = 200;
     return () => clearTimeout(t);
   }, [photo, inputs, run]);
+
+  /** Change an input that should redraw straight away. */
+  const now =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => {
+      delay.current = 0;
+      set(v);
+    };
+
+  // Show the photo itself, dimmed, while its first picture is being made.
+  useEffect(() => {
+    const c = previewRef.current;
+    if (!photo || !c) return;
+    const { width, height } = fitSize(photo.width, photo.height, 1024);
+    c.width = width;
+    c.height = height;
+    try {
+      c.getContext("2d")?.drawImage(photo.source, 0, 0, width, height);
+    } catch {
+      // Nothing to show until the first picture lands.
+    }
+  }, [photo]);
 
   useEffect(() => {
     try {
@@ -375,6 +442,7 @@ export function StyleBooth() {
 
   async function openCamera() {
     setCameraError(null);
+    setStatus({ kind: "camera" });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user", width: { ideal: 1280 } },
@@ -385,6 +453,8 @@ export function StyleBooth() {
       setCameraError(
         "Couldn't open the camera. You can upload a photo instead."
       );
+    } finally {
+      setStatus({ kind: "idle" });
     }
   }
 
@@ -399,33 +469,57 @@ export function StyleBooth() {
     ctx.translate(c.width, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(v, 0, 0);
+    delay.current = 0;
     setPhoto({ source: c, width: c.width, height: c.height });
     stopCamera();
   }
 
-  async function onPhotoFile(file?: File) {
-    if (!file) return;
+  async function openPhoto(source: File | string, expectMs: number) {
+    setCameraError(null);
+    setStatus({ kind: "opening", what: "photo", expectMs });
+    // Start the model download while the photo opens.
+    if (latest.current.mode === "style") loadNets().catch(() => {});
     try {
-      setPhoto(await decode(file));
+      const pic = await decode(source);
+      delay.current = 0;
+      setPhoto(pic);
     } catch {
-      setStatus({ kind: "error", message: openError(file) });
+      setStatus({
+        kind: "error",
+        retry: false,
+        message:
+          typeof source === "string"
+            ? "The sample photo didn't load. Check your connection and try again."
+            : openError(source),
+      });
     }
+  }
+
+  function onPhotoFile(file?: File) {
+    if (file) openPhoto(file, openGuess(file.size));
   }
 
   async function onStyleFile(file?: File) {
     if (!file) return;
+    setStatus({
+      kind: "opening",
+      what: "style",
+      expectMs: openGuess(file.size),
+    });
     try {
       const pic = await decode(file);
       if (customStyle) URL.revokeObjectURL(customStyle.url);
+      delay.current = 0;
       setCustomStyle({ pic, url: URL.createObjectURL(file) });
       setStyleId("custom");
+      if (!photo) setStatus({ kind: "idle" });
     } catch {
-      setStatus({ kind: "error", message: openError(file) });
+      setStatus({ kind: "error", message: openError(file), retry: false });
     }
   }
 
-  async function loadSample() {
-    setPhoto(await decode("/me.jpg"));
+  function loadSample() {
+    openPhoto("/me.jpg", 400);
   }
 
   const fileName =
@@ -478,22 +572,46 @@ export function StyleBooth() {
     await navigator.share({ files: [file] }).catch(() => {});
   }
 
-  const working = status.kind === "loading" || status.kind === "painting";
-  const showing = !!photo && !!result;
+  const working =
+    status.kind === "opening" ||
+    status.kind === "camera" ||
+    status.kind === "loading" ||
+    status.kind === "painting";
+  // The finished picture for this photo, even if a newer one is on its way.
+  const showing = !!photo && result?.photo === photo && !camera;
+  const aspect = camera
+    ? 16 / 9
+    : photo
+      ? photo.width / photo.height
+      : status.kind === "camera"
+        ? 16 / 9
+        : 4 / 3;
   const styleName =
     styleId === "custom"
       ? "your style"
       : (PRESETS.find((p) => p.id === styleId)?.name ?? "");
   const workingText =
-    status.kind === "loading"
-      ? "Mixing the paints…"
-      : mode === "colors"
-        ? `Picking ${colors} colors`
-        : `Painting in ${styleName}`;
+    status.kind === "opening"
+      ? status.what === "photo"
+        ? "Opening your photo…"
+        : "Opening the style picture…"
+      : status.kind === "camera"
+        ? "Starting the camera…"
+        : status.kind === "loading"
+          ? "Downloading the style model…"
+          : mode === "colors"
+            ? `Picking ${colors} colors…`
+            : `Painting in ${styleName}…`;
+
+  const uploadClass = cn(
+    dockButtonClass(),
+    "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-stone-900 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 dark:focus-within:outline-stone-100"
+  );
 
   return (
     <div
       data-name="style-booth"
+      aria-busy={working}
       className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-8"
     >
       {/* The picture: first on phones, the right-hand column on wide screens. */}
@@ -501,12 +619,12 @@ export function StyleBooth() {
         label="Style booth"
         className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1"
       >
+        {/* Sized to the photo as soon as it opens, so nothing moves when the
+            picture lands. */}
         <div
-          className={cn(
-            "relative flex items-center justify-center overflow-hidden rounded-lg bg-white dark:bg-stone-950",
-            !showing && !camera && "aspect-[4/3]",
-            camera && "aspect-video"
-          )}
+          data-name="style-booth-frame"
+          style={{ aspectRatio: aspect }}
+          className="relative mx-auto max-h-[70vh] w-full overflow-hidden rounded-lg bg-white dark:bg-stone-950"
         >
           {camera && (
             <video
@@ -518,6 +636,14 @@ export function StyleBooth() {
             />
           )}
           <canvas
+            ref={previewRef}
+            aria-hidden
+            className={cn(
+              "absolute inset-0 h-full w-full object-contain opacity-50",
+              (!photo || showing || camera) && "hidden"
+            )}
+          />
+          <canvas
             ref={outRef}
             aria-label={
               result?.mode === "colors"
@@ -525,25 +651,56 @@ export function StyleBooth() {
                 : `Your photo painted in the style of ${styleName}`
             }
             className={cn(
-              "block h-auto max-h-[70vh] w-full object-contain transition-opacity duration-150 motion-reduce:transition-none",
-              (!showing || comparing || camera) && "hidden",
-              working && "opacity-60"
+              motion,
+              "absolute inset-0 h-full w-full object-contain",
+              (!showing || comparing) && "hidden",
+              working && "opacity-50"
             )}
           />
           <canvas
             ref={origRef}
             aria-label="Your original photo"
             className={cn(
-              "block h-auto max-h-[70vh] w-full object-contain",
-              !(showing && comparing && !camera) && "hidden"
+              "absolute inset-0 h-full w-full object-contain",
+              !(showing && comparing) && "hidden"
             )}
           />
-          {!showing && !camera && (
-            <p className="px-6 text-center text-sm text-stone-500 dark:text-stone-400">
-              {photo && working ? workingText : "Your picture shows up here."}
+          {!photo && !camera && (
+            <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-stone-500 dark:text-stone-400">
+              {!working && "Your picture shows up here."}
             </p>
           )}
         </div>
+
+        {/* What the booth is doing right now, under the picture so it stays
+            in view on a phone. The row keeps its height once a photo is in. */}
+        {(photo || status.kind !== "idle") && (
+          <div className="mt-3 flex min-h-5 items-center gap-3 text-xs text-stone-600 dark:text-stone-300">
+            {working ? (
+              <Progress
+                key={status.kind === "painting" ? status.job : status.kind}
+                status={status}
+                label={workingText}
+              />
+            ) : status.kind === "error" ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-red-700 dark:text-red-300"
+              >
+                <span>{status.message}</span>
+                {status.retry && photo && (
+                  <button
+                    type="button"
+                    onClick={run}
+                    className="font-medium underline underline-offset-4"
+                  >
+                    Try again
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        )}
       </Stage>
 
       {/* Controls and readouts: under the picture on phones, left on wide screens. */}
@@ -562,22 +719,24 @@ export function StyleBooth() {
                 <DockButton
                   variant={photo ? "default" : "primary"}
                   onClick={loadSample}
+                  disabled={working}
                 >
                   Try it on me
                 </DockButton>
-                <DockButton onClick={openCamera}>Take a photo</DockButton>
-                <label
-                  className={cn(
-                    dockButtonClass(),
-                    "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-stone-900 dark:focus-within:outline-stone-100"
-                  )}
-                >
+                <DockButton onClick={openCamera} disabled={working}>
+                  Take a photo
+                </DockButton>
+                <label className={uploadClass}>
                   Upload
                   <input
                     type="file"
                     accept="image/*"
                     className="sr-only"
-                    onChange={(e) => onPhotoFile(e.target.files?.[0])}
+                    disabled={working}
+                    onChange={(e) => {
+                      onPhotoFile(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
                   />
                 </label>
               </>
@@ -600,10 +759,10 @@ export function StyleBooth() {
         <Segmented
           label="Mode"
           value={mode}
-          onChange={setMode}
+          onChange={now(setMode)}
           options={[
-            { value: "style", label: "Style" },
-            { value: "colors", label: "Colors" },
+            { value: "style", label: "Style", disabled: working },
+            { value: "colors", label: "Colors", disabled: working },
           ]}
           className="max-w-xs"
         />
@@ -618,12 +777,13 @@ export function StyleBooth() {
                     name={p.name}
                     src={p.src}
                     selected={styleId === p.id}
-                    onClick={() => setStyleId(p.id)}
+                    disabled={working}
+                    onClick={() => now(setStyleId)(p.id)}
                   />
                 ))}
                 <label
                   className={cn(
-                    "group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed text-center text-[11px] transition-[border-color,box-shadow] duration-150 focus-within:ring-2 focus-within:ring-stone-900 dark:focus-within:ring-stone-100",
+                    "group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed text-center text-[11px] transition-[border-color,box-shadow,opacity] duration-150 focus-within:ring-2 focus-within:ring-stone-900 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 dark:focus-within:ring-stone-100",
                     styleId === "custom"
                       ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
                       : "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
@@ -651,7 +811,11 @@ export function StyleBooth() {
                     accept="image/*"
                     className="sr-only"
                     aria-label="Use any picture as the style"
-                    onChange={(e) => onStyleFile(e.target.files?.[0])}
+                    disabled={working}
+                    onChange={(e) => {
+                      onStyleFile(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
                   />
                 </label>
               </div>
@@ -668,10 +832,10 @@ export function StyleBooth() {
             <Segmented
               label="Quality"
               value={quality}
-              onChange={setQuality}
+              onChange={now(setQuality)}
               options={[
-                { value: "fast", label: "Fast" },
-                { value: "sharp", label: "Sharp" },
+                { value: "fast", label: "Fast", disabled: working },
+                { value: "sharp", label: "Sharp", disabled: working },
               ]}
               className="max-w-xs"
             />
@@ -688,67 +852,27 @@ export function StyleBooth() {
           />
         )}
 
-        {/* Readouts, kept off the picture. */}
-        <div
-          aria-live="polite"
-          className={cn(
-            "space-y-3 border-t border-stone-200 pt-4 dark:border-stone-800",
-            !photo && status.kind !== "error" && "hidden"
-          )}
-        >
-          {working ? (
-            <div role="status" className="space-y-2">
-              <div
-                role="progressbar"
-                aria-label={workingText}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={
-                  status.kind === "loading"
-                    ? Math.round(status.progress * 100)
-                    : undefined
-                }
-                className="h-1 w-40 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800"
-              >
-                <div
-                  className={cn(
-                    "h-full bg-teal-700 transition-all dark:bg-teal-400",
-                    status.kind === "painting" && "w-full animate-pulse"
-                  )}
-                  style={
-                    status.kind === "loading"
-                      ? { width: `${Math.round(status.progress * 100)}%` }
-                      : undefined
-                  }
-                />
-              </div>
-              <p className="text-sm text-stone-600 dark:text-stone-300">
-                {workingText}
-              </p>
-            </div>
-          ) : status.kind === "error" ? (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-red-700 dark:text-red-300"
-            >
-              <span>{status.message}</span>
-              <button
-                type="button"
-                onClick={run}
-                className="font-medium underline underline-offset-4"
-              >
-                Try again
-              </button>
-            </div>
-          ) : result && photo ? (
-            <Readout result={result} />
-          ) : null}
-        </div>
+        {/* Readouts, kept off the picture. They hold their place while a
+            picture is on its way, so the buttons below don't move. */}
+        {photo && (
+          <div
+            className={cn(
+              motion,
+              "space-y-3 border-t border-stone-200 pt-4 dark:border-stone-800",
+              (working || !showing) && "opacity-50"
+            )}
+          >
+            <Readout
+              mode={mode}
+              result={result?.mode === mode ? result : null}
+            />
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={!showing}
+            disabled={!showing || working}
             className={cn(
               dockButtonClass({ pressed: comparing }),
               "select-none"
@@ -770,11 +894,15 @@ export function StyleBooth() {
           >
             {comparing ? "Showing original" : "Hold to see original"}
           </button>
-          <DockButton variant="primary" onClick={download} disabled={!showing}>
+          <DockButton
+            variant="primary"
+            onClick={download}
+            disabled={!showing || working}
+          >
             Download
           </DockButton>
           {canShare && (
-            <DockButton onClick={share} disabled={!showing}>
+            <DockButton onClick={share} disabled={!showing || working}>
               Share
             </DockButton>
           )}
@@ -784,10 +912,66 @@ export function StyleBooth() {
   );
 }
 
-function Readout({ result }: { result: Result }) {
-  const seconds = `${(result.ms / 1000).toFixed(result.ms < 1000 ? 2 : 1)} s`;
-  const size = `${result.width} × ${result.height}`;
-  if (result.mode === "style") {
+/** A thin bar and a few words for the wait under way. */
+function Progress({ status, label }: { status: Status; label: string }) {
+  // Measured: the model download. Guessed: everything else, filling to 90%
+  // over the time it usually takes and finishing when the work does.
+  const measured = status.kind === "loading" ? status.progress : null;
+  const expectMs =
+    status.kind === "painting" || status.kind === "opening"
+      ? status.expectMs
+      : null;
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setStarted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const fill = measured ?? (expectMs && started ? 0.9 : 0.04);
+  return (
+    <div role="status" className="flex min-w-0 items-center gap-3">
+      <div
+        hidden={status.kind === "camera"}
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={
+          measured === null ? undefined : Math.round(measured * 100)
+        }
+        className="h-1 w-20 shrink-0 overflow-hidden rounded-full bg-stone-200 sm:w-28 dark:bg-stone-800"
+      >
+        {/* transform, so the bar keeps moving while the page is busy */}
+        <div
+          className="h-full w-full origin-left bg-stone-900 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none dark:bg-stone-100"
+          style={{
+            transform: `scaleX(${fill})`,
+            transitionProperty: "transform",
+            transitionDuration: `${measured === null ? (expectMs ?? 0) : 150}ms`,
+          }}
+        />
+      </div>
+      <span className="truncate">{label}</span>
+      {measured !== null && (
+        <span
+          aria-hidden
+          className="font-mono text-stone-900 tabular-nums dark:text-stone-100"
+        >
+          {Math.round(measured * 100)}%
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Readout({ mode, result }: { mode: Mode; result: Result | null }) {
+  // Before the first picture the labels show with dashes, so the space is
+  // already there when the numbers arrive.
+  const dash = "–";
+  const seconds = result
+    ? `${(result.ms / 1000).toFixed(result.ms < 1000 ? 2 : 1)} s`
+    : dash;
+  const size = result ? `${result.width} × ${result.height}` : dash;
+  if (mode === "style") {
     return (
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         <StatChip tone="good" label="Painted in" value={seconds} />
@@ -795,15 +979,18 @@ function Readout({ result }: { result: Result }) {
       </div>
     );
   }
-  const palette = result.palette ?? [];
-  const counts = result.counts ?? [];
+  const palette = result?.palette ?? [];
+  const counts = result?.counts ?? [];
   const total = counts.reduce((a, b) => a + b, 0) || 1;
   return (
     <>
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         <StatChip tone="good" label="Redrawn in" value={seconds} />
-        <StatChip label="Colors" value={palette.length} />
-        <StatChip label="Bits per pixel" value={bitsPerPixel(palette.length)} />
+        <StatChip label="Colors" value={result ? palette.length : dash} />
+        <StatChip
+          label="Bits per pixel"
+          value={result ? bitsPerPixel(palette.length) : dash}
+        />
         <StatChip label="Size" value={size} />
       </div>
       <ul
@@ -887,21 +1074,24 @@ function StyleTile({
   name,
   src,
   selected,
+  disabled,
   onClick,
 }: {
   name: string;
   src: string;
   selected: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-pressed={selected}
       aria-label={name}
       className={cn(
-        "relative aspect-square overflow-hidden rounded-lg border text-[11px] transition-[border-color,box-shadow] duration-150",
+        "relative aspect-square overflow-hidden rounded-lg border text-[11px] transition-[border-color,box-shadow,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40",
         selected
           ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
           : "border-stone-200 hover:border-stone-500 dark:border-stone-800 dark:hover:border-stone-500"

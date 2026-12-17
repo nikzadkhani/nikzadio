@@ -30,7 +30,19 @@ export function initBackend(): Promise<string> {
   return backendPromise;
 }
 
-/** Loads both networks (about 6 MB, cached by the browser). */
+const listeners = new Set<(fraction: number) => void>();
+let progress = 0;
+
+/** How much of the model has downloaded so far, from 0 to 1. */
+export function netsProgress() {
+  return progress;
+}
+
+/**
+ * Loads both networks (about 6 MB, cached by the browser). Every caller's
+ * onProgress hears the download, including callers that join one already
+ * under way, so a page can start the download early and show it later.
+ */
 export function loadNets(
   onProgress?: (fraction: number) => void
 ): Promise<Nets> {
@@ -39,7 +51,10 @@ export function loadNets(
     // The style net is about 80% of the bytes, so weight its progress.
     let a = 0;
     let b = 0;
-    const report = () => onProgress?.(0.8 * a + 0.2 * b);
+    const report = () => {
+      progress = 0.8 * a + 0.2 * b;
+      listeners.forEach((l) => l(progress));
+    };
     const [style, transformer] = await Promise.all([
       loadGraphModel(`${MODEL_ROOT}/style/model.json`, {
         onProgress: (f) => ((a = f), report()),
@@ -48,10 +63,14 @@ export function loadNets(
         onProgress: (f) => ((b = f), report()),
       }),
     ]);
+    progress = 1;
     return { style, transformer };
   })().catch((e) => {
     netsPromise = null; // allow a retry
+    progress = 0;
     throw e;
   });
-  return netsPromise;
+  if (!onProgress) return netsPromise;
+  listeners.add(onProgress);
+  return netsPromise.finally(() => listeners.delete(onProgress));
 }
