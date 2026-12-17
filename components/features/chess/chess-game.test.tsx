@@ -1,3 +1,4 @@
+import { BOOK, parseBook } from "@/lib/chess/book";
 import { MODEL } from "@/lib/chess/model";
 import {
   act,
@@ -14,8 +15,11 @@ import {
   ChessGame,
   RECORD_KEY,
   addResult,
+  bookNote,
   exampleMoves,
+  formatMoveTime,
   outcomeOf,
+  readBook,
   readRecord,
 } from "./chess-game";
 
@@ -23,10 +27,25 @@ const MODEL_BYTES = readFileSync(
   path.join(__dirname, "../../../public/chess", MODEL.file)
 );
 
+const BOOK_BYTES = readFileSync(
+  path.join(__dirname, "../../../public/chess", BOOK.file)
+);
+const book = parseBook(
+  BOOK_BYTES.buffer.slice(
+    BOOK_BYTES.byteOffset,
+    BOOK_BYTES.byteOffset + BOOK_BYTES.byteLength
+  )
+);
+/** The bot waits a little before it moves; tests keep that short. */
+const fast = () => 30;
+
 function serveModel(ok = true) {
-  const f = vi.fn(async () =>
-    ok ? new Response(MODEL_BYTES) : new Response("nope", { status: 500 })
-  );
+  const f = vi.fn(async (url: RequestInfo | URL) => {
+    if (!ok) return new Response("nope", { status: 500 });
+    return new Response(
+      String(url).includes(BOOK.file) ? BOOK_BYTES : MODEL_BYTES
+    );
+  });
   vi.stubGlobal("fetch", f);
   return f;
 }
@@ -74,7 +93,7 @@ describe("ChessGame", () => {
   });
 
   it("lets you move by tapping and then replies", async () => {
-    const { container } = render(<ChessGame />);
+    const { container } = render(<ChessGame pace={fast} />);
     await ready();
     await statusIs("Your move.");
     tap(container, "e2", "e4");
@@ -98,7 +117,7 @@ describe("ChessGame", () => {
   });
 
   it("ignores illegal taps and taps on the bot's pieces", async () => {
-    const { container } = render(<ChessGame />);
+    const { container } = render(<ChessGame pace={fast} />);
     await ready();
     tap(container, "e2", "e5");
     await expectPiece(container, "e2", "wP");
@@ -107,7 +126,7 @@ describe("ChessGame", () => {
   });
 
   it("takes typed moves in several spellings and rejects bad ones", async () => {
-    const { container } = render(<ChessGame />);
+    const { container } = render(<ChessGame pace={fast} />);
     await ready();
     typeMove("nf3");
     await expectPiece(container, "f3", "wN");
@@ -122,7 +141,7 @@ describe("ChessGame", () => {
 
   it("asks what to promote to and promotes", async () => {
     const { container } = render(
-      <ChessGame initialFen="8/P6k/8/8/8/8/6K1/8 w - - 0 1" />
+      <ChessGame pace={fast} initialFen="8/P6k/8/8/8/8/6K1/8 w - - 0 1" />
     );
     await ready();
     tap(container, "a7", "a8");
@@ -133,7 +152,7 @@ describe("ChessGame", () => {
 
   it("can cancel a promotion", async () => {
     const { container } = render(
-      <ChessGame initialFen="8/P6k/8/8/8/8/6K1/8 w - - 0 1" />
+      <ChessGame pace={fast} initialFen="8/P6k/8/8/8/8/6K1/8 w - - 0 1" />
     );
     await ready();
     tap(container, "a7", "a8");
@@ -144,7 +163,10 @@ describe("ChessGame", () => {
 
   it("castles by tapping the king's destination", async () => {
     const { container } = render(
-      <ChessGame initialFen="r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1" />
+      <ChessGame
+        pace={fast}
+        initialFen="r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
+      />
     );
     await ready();
     tap(container, "e1", "g1");
@@ -154,7 +176,10 @@ describe("ChessGame", () => {
 
   it("captures en passant", async () => {
     const { container } = render(
-      <ChessGame initialFen="rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3" />
+      <ChessGame
+        pace={fast}
+        initialFen="rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3"
+      />
     );
     await ready();
     tap(container, "e5", "f6");
@@ -163,7 +188,9 @@ describe("ChessGame", () => {
   });
 
   it("knows when you checkmate it", async () => {
-    render(<ChessGame initialFen="6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1" />);
+    render(
+      <ChessGame pace={fast} initialFen="6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1" />
+    );
     await ready();
     typeMove("Ra8");
     await statusIs("Checkmate. You win.");
@@ -174,21 +201,27 @@ describe("ChessGame", () => {
   });
 
   it("knows a stalemate is a draw", async () => {
-    render(<ChessGame initialFen="7k/8/6Q1/8/8/8/8/6K1 w - - 0 1" />);
+    render(
+      <ChessGame pace={fast} initialFen="7k/8/6Q1/8/8/8/8/6K1 w - - 0 1" />
+    );
     await ready();
     typeMove("Kf2");
     await statusIs("Stalemate. It's a draw.");
   });
 
   it("knows bare kings are a draw", async () => {
-    render(<ChessGame initialFen="7k/8/8/8/8/8/6q1/5K2 w - - 0 1" />);
+    render(
+      <ChessGame pace={fast} initialFen="7k/8/8/8/8/8/6q1/5K2 w - - 0 1" />
+    );
     await ready();
     typeMove("Kxg2");
     await statusIs("Not enough pieces left to mate. It's a draw.");
   });
 
   it("knows fifty quiet moves are a draw", async () => {
-    render(<ChessGame initialFen="8/8/8/8/8/5k2/8/R3K3 w - - 99 80" />);
+    render(
+      <ChessGame pace={fast} initialFen="8/8/8/8/8/5k2/8/R3K3 w - - 99 80" />
+    );
     await ready();
     typeMove("Ra2");
     await statusIs("Fifty moves without a capture or pawn move. It's a draw.");
@@ -208,7 +241,7 @@ describe("ChessGame", () => {
 
   it("closes the promotion picker with Escape", async () => {
     const { container } = render(
-      <ChessGame initialFen="8/P6k/8/8/8/8/6K1/8 w - - 0 1" />
+      <ChessGame pace={fast} initialFen="8/P6k/8/8/8/8/6K1/8 w - - 0 1" />
     );
     await ready();
     tap(container, "a7", "a8");
@@ -217,7 +250,7 @@ describe("ChessGame", () => {
   });
 
   it("doesn't move after you resign mid-think, and makes you wait your turn", async () => {
-    const { container } = render(<ChessGame />);
+    const { container } = render(<ChessGame pace={fast} />);
     await ready();
     tap(container, "e2", "e4");
     typeMove("d4");
@@ -225,11 +258,14 @@ describe("ChessGame", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resign" }));
     await statusIs("You resigned. Good game.");
     await new Promise((r) => setTimeout(r, 1200));
-    expect(container.querySelector("ol li")!.textContent).toBe("1.e4");
+    // One move each way would add a second move and its time to this row.
+    expect(container.querySelector("ol li")!.textContent).toMatch(
+      /^1\.e4\d+\.\ds$/
+    );
   });
 
   it("takes back your move and its reply", async () => {
-    const { container } = render(<ChessGame />);
+    const { container } = render(<ChessGame pace={fast} />);
     await ready();
     tap(container, "d2", "d4");
     await statusIs("Your move.");
@@ -246,7 +282,7 @@ describe("ChessGame", () => {
   });
 
   it("moves first when you play black, and flips the board", async () => {
-    const { container } = render(<ChessGame />);
+    const { container } = render(<ChessGame pace={fast} />);
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Play as black" }));
     await waitFor(
@@ -262,7 +298,7 @@ describe("ChessGame", () => {
   });
 
   it("resigns", async () => {
-    const { container } = render(<ChessGame />);
+    const { container } = render(<ChessGame pace={fast} />);
     await ready();
     tap(container, "e2", "e4");
     await statusIs("Your move.");
@@ -274,7 +310,7 @@ describe("ChessGame", () => {
   });
 
   it("shows its top picks for your move", async () => {
-    render(<ChessGame />);
+    render(<ChessGame pace={fast} />);
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Hints" }));
     await waitFor(() =>
@@ -291,14 +327,14 @@ describe("ChessGame", () => {
       "fetch",
       vi.fn(() => new Promise<Response>(() => {}))
     );
-    render(<ChessGame />);
+    render(<ChessGame pace={fast} />);
     expect(screen.getByText("Downloading the bot, 0.0 of 1.2 MB")).toBeTruthy();
     await statusIs("Your move."); // you can move first while it loads
   });
 
   it("explains a failed model download and recovers on retry", async () => {
     const f = serveModel(false);
-    render(<ChessGame />);
+    render(<ChessGame pace={fast} />);
     await statusIs("The bot couldn't load.");
     serveModel(true);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -313,7 +349,7 @@ describe("ChessGame", () => {
 
   it("counts a win once, keeps it after a reload, and resets", async () => {
     const { unmount } = render(
-      <ChessGame initialFen="6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1" />
+      <ChessGame pace={fast} initialFen="6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1" />
     );
     await ready();
     expect(recordChip("Wins")).toBe("0");
@@ -331,7 +367,7 @@ describe("ChessGame", () => {
       losses: 0,
     });
     unmount();
-    render(<ChessGame />);
+    render(<ChessGame pace={fast} />);
     await waitFor(() => expect(recordChip("Wins")).toBe("1"));
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect(recordChip("Wins")).toBe("0");
@@ -339,14 +375,16 @@ describe("ChessGame", () => {
   });
 
   it("counts a resignation as a loss and a stalemate as a draw", async () => {
-    const { container, unmount } = render(<ChessGame />);
+    const { container, unmount } = render(<ChessGame pace={fast} />);
     await ready();
     tap(container, "e2", "e4");
     await statusIs("Your move.");
     fireEvent.click(screen.getByRole("button", { name: "Resign" }));
     await waitFor(() => expect(recordChip("Losses")).toBe("1"));
     unmount();
-    render(<ChessGame initialFen="7k/8/6Q1/8/8/8/8/6K1 w - - 0 1" />);
+    render(
+      <ChessGame pace={fast} initialFen="7k/8/6Q1/8/8/8/8/6K1 w - - 0 1" />
+    );
     await ready();
     typeMove("Kf2");
     await statusIs("Stalemate. It's a draw.");
@@ -370,7 +408,7 @@ describe("ChessGame", () => {
   });
 
   it("names pieces for screen readers", async () => {
-    render(<ChessGame />);
+    render(<ChessGame pace={fast} />);
     await ready();
     expect(
       screen.getByRole("img", { name: "White knight on g1" })
@@ -387,5 +425,110 @@ describe("ChessGame", () => {
     expect(examples).not.toContain("e4");
     const mated = new Chess("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1");
     expect(exampleMoves(mated)).toEqual([]);
+  });
+
+  it("formats move times the way a chess clock does", () => {
+    expect(formatMoveTime(2400)).toBe("2.4s");
+    expect(formatMoveTime(0)).toBe("0.1s");
+    expect(formatMoveTime(14_200)).toBe("14s");
+    expect(formatMoveTime(83_000)).toBe("1:23");
+    expect(formatMoveTime(600_000)).toBe("10:00");
+  });
+
+  it("says how often Nikzad played the bot's move in that position", () => {
+    const g = new Chess();
+    g.move("e4");
+    const before = new Chess(g.fen());
+    const c5 = g.move("c5");
+    expect(bookNote(book, before, c5)).toBe(
+      "Nikzad played c5 here 2,136 out of " +
+        book
+          .moves(before)!
+          .reduce((n, m) => n + m.times, 0)
+          .toLocaleString("en-US") +
+        " times."
+    );
+    const g2 = new Chess(before.fen());
+    const a5 = g2.move("a5");
+    expect(bookNote(book, before, a5)).toMatch(
+      /^Nikzad never played a5 here\. He went c5 2,136 out of [\d,]+ times\.$/
+    );
+    const odd = new Chess();
+    "a4 h5 Ra3 Rh6".split(" ").forEach((m) => odd.move(m));
+    const oddBefore = new Chess(odd.fen());
+    expect(bookNote(book, oddBefore, odd.move("Rb3"))).toBeNull();
+  });
+
+  it("finds where a game leaves Nikzad's positions", () => {
+    const g = new Chess();
+    g.move("e4");
+    g.move("c5");
+    let r = readBook(book, g.history({ verbose: true }), "b", true);
+    expect(r.newAt).toBeNull();
+    expect(r.note).toMatch(/^Nikzad played c5 here/);
+    const odd = new Chess();
+    "a4 h5 Ra3 Rh6 Rb3 Rb6".split(" ").forEach((m) => odd.move(m));
+    r = readBook(book, odd.history({ verbose: true }), "b", true);
+    expect(r.newAt).not.toBeNull();
+    expect(r.newAt!).toBeLessThanOrEqual(6);
+    expect(r.note).toBeNull();
+    // A game set up from a custom position has nothing to compare with.
+    r = readBook(book, g.history({ verbose: true }), "b", false);
+    expect(r).toEqual({ newAt: null, note: null });
+  });
+
+  it("shows the time spent on each move and marks a new position once", async () => {
+    const { container } = render(<ChessGame pace={fast} />);
+    await ready();
+    tap(container, "a2", "a4");
+    await statusIs("Your move.");
+    const moves = () =>
+      document.querySelector('[data-name="chess-moves"]')?.textContent ?? "";
+    expect(moves()).toMatch(/a4\d+\.\ds/);
+    // Keep going with odd moves until the game leaves known positions.
+    for (const [from, to] of [
+      ["a1", "a3"],
+      ["a3", "b3"],
+      ["h2", "h4"],
+      ["h1", "h3"],
+    ]) {
+      if (document.querySelector('[data-name="chess-new-position"]')) break;
+      if (!pieceOn(container, from)) continue;
+      tap(container, from, to);
+      await statusIs("Your move.").catch(() => {});
+    }
+    await waitFor(() =>
+      expect(
+        document.querySelectorAll('[data-name="chess-new-position"]').length
+      ).toBe(1)
+    );
+  });
+
+  it("remembers when the sound is off", async () => {
+    const { unmount } = render(<ChessGame pace={fast} />);
+    const button = screen.getByRole("button", { name: "Sound" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    unmount();
+    render(<ChessGame pace={fast} />);
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("button", { name: "Sound" })
+          .getAttribute("aria-pressed")
+      ).toBe("false")
+    );
+  });
+
+  it("waits the time its pace asks for before it moves", async () => {
+    const pace = vi.fn(() => 400);
+    const { container } = render(<ChessGame pace={pace} />);
+    await ready();
+    tap(container, "e2", "e4");
+    await new Promise((r) => setTimeout(r, 150));
+    expect(statusText()).not.toBe("Your move.");
+    await statusIs("Your move.");
+    expect(pace).toHaveBeenCalled();
   });
 });

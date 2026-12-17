@@ -53,18 +53,21 @@ export async function loadModelBytes(
     onBytes = () => {},
     expectedBytes,
     storage = defaultStorage(),
+    cacheName = MODEL_CACHE,
   }: {
     onBytes?: (n: number) => void;
     /** A cached copy of any other size is thrown away and downloaded again. */
     expectedBytes?: number;
     storage?: Storage;
+    /** Each cache keeps only its newest file, so other files need their own name. */
+    cacheName?: string;
   } = {}
 ): Promise<{ bytes: ArrayBuffer; source: ModelSource }> {
   const sizeOk = (b: ArrayBuffer) =>
     expectedBytes === undefined || b.byteLength === expectedBytes;
   let cache: Cache | undefined;
   try {
-    cache = storage ? await storage.open(MODEL_CACHE) : undefined;
+    cache = storage ? await storage.open(cacheName) : undefined;
   } catch {
     cache = undefined;
   }

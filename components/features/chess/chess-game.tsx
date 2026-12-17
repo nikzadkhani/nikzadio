@@ -31,6 +31,9 @@ import {
   pickMove,
   type MoveChoice,
 } from "@/lib/chess/bot";
+import { moveUci, type Book } from "@/lib/chess/book";
+import { playSound, unlockSound } from "@/lib/chess/sounds";
+import { useBook } from "@/lib/chess/use-book";
 import { useMaia } from "@/lib/chess/use-maia";
 import { cn } from "@/utils/cn";
 
@@ -117,7 +120,79 @@ export function addResult(
   };
 }
 
-const MIN_THINK_MS = 450; // so the reply doesn't land the instant you let go of a piece
+/** How long the bot takes over a move: a second or two, like a person glancing at the board. */
+const humanPace = () => 900 + Math.random() * 900;
+const SOUND_KEY = "nikzad-chess-sound";
+const START_FEN = new Chess().fen();
+
+/** "2.4s" under ten seconds, "14s" under a minute, then "1:05". */
+export function formatMoveTime(ms: number): string {
+  const s = ms / 1000;
+  if (s < 10) return `${Math.max(0.1, s).toFixed(1)}s`;
+  if (s < 60) return `${Math.round(s)}s`;
+  const whole = Math.round(s);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+const count = (n: number) => n.toLocaleString("en-US");
+const timesWord = (n: number) =>
+  n === 1 ? "once" : n === 2 ? "twice" : `${count(n)} times`;
+
+/**
+ * What Nikzad did in the position the bot just moved from: how often he played the same
+ * move, or what he played instead. Null when he had the position in fewer than two games.
+ */
+export function bookNote(
+  book: Book,
+  before: Chess,
+  played: Pick<Move, "from" | "to" | "promotion" | "san">
+): string | null {
+  const counts = book.moves(before);
+  if (!counts) return null;
+  const total = counts.reduce((sum, c) => sum + c.times, 0);
+  const hit = counts.find((c) => c.uci === moveUci(played));
+  if (hit) {
+    return hit.times === total
+      ? `Nikzad played ${played.san} here every time, ${timesWord(total)}.`
+      : `Nikzad played ${played.san} here ${count(hit.times)} out of ${count(total)} times.`;
+  }
+  const top = counts[0];
+  let topSan = top.uci;
+  try {
+    topSan = new Chess(before.fen()).move({
+      from: top.uci.slice(0, 2),
+      to: top.uci.slice(2, 4),
+      promotion: top.uci[4],
+    }).san;
+  } catch {
+    // keep the coordinates
+  }
+  return `Nikzad never played ${played.san} here. He went ${topSan} ${count(top.times)} out of ${count(total)} times.`;
+}
+
+/**
+ * Replays the game against the book. Returns the ply where the game first reached a position
+ * Nikzad never had (counting from 1), and a note on the bot's latest move.
+ */
+export function readBook(
+  book: Book | null,
+  moves: Move[],
+  botColor: Color,
+  fromStart: boolean
+): { newAt: number | null; note: string | null } {
+  if (!book || !fromStart) return { newAt: null, note: null };
+  const g = new Chess();
+  let newAt: number | null = null;
+  let note: string | null = null;
+  moves.forEach((m, i) => {
+    const before =
+      newAt === null && m.color === botColor ? new Chess(g.fen()) : null;
+    g.move(m.san);
+    if (m.color === botColor) note = before ? bookNote(book, before, m) : null;
+    if (newAt === null && i + 1 <= book.maxPly && !book.seen(g)) newAt = i + 1;
+  });
+  return { newAt, note };
+}
 const PROMOTIONS = [
   { p: "q", name: "Queen" },
   { p: "r", name: "Rook" },
@@ -201,8 +276,16 @@ function kingSquare(game: Chess, color: Color): Square | null {
   return null;
 }
 
-export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
+export function ChessGame({
+  initialFen,
+  pace = humanPace,
+}: {
+  initialFen?: string;
+  /** Milliseconds the bot takes per move. */
+  pace?: () => number;
+} = {}) {
   const { status: modelStatus, evaluate, retry, loaded, total } = useMaia();
+  const book = useBook();
   const reducedMotion = useReducedMotion();
   const gameRef = useRef(new Chess(initialFen));
   const [fen, setFen] = useState(gameRef.current.fen()); // re-render trigger; the game lives in the ref
@@ -225,6 +308,9 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
   const [record, setRecord] = useState<GameRecord>(EMPTY_RECORD);
   const round = useRef(0); // bumps on new game only; each round counts toward the record once
   const counted = useRef(-1);
+  const [moveTimes, setMoveTimes] = useState<number[]>([]);
+  const turnStart = useRef(0);
+  const [sound, setSound] = useState(true);
 
   const game = gameRef.current;
   const outcome = useMemo(
@@ -235,6 +321,12 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
   const myTurn = !over && game.turn() === player;
   const history = useMemo(() => game.history({ verbose: true }), [fen]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastMove = history[history.length - 1];
+  const botColor: Color = player === "w" ? "b" : "w";
+  const fromStart = !initialFen || initialFen === START_FEN;
+  const { newAt, note } = useMemo(
+    () => readBook(book, history, botColor, fromStart),
+    [book, history, botColor, fromStart]
+  );
 
   // Load the record after mount, so the server render and first paint match.
   useEffect(() => setRecord(readRecord()), []);
@@ -249,6 +341,60 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
     saveRecord(next);
     setRecord(next);
   }, [outcome, resigned]);
+
+  // Sound preference, kept in this browser.
+  useEffect(() => {
+    try {
+      setSound(window.localStorage.getItem(SOUND_KEY) !== "off");
+    } catch {
+      // storage off: keep the default
+    }
+  }, []);
+  const toggleSound = useCallback(() => {
+    setSound((on) => {
+      try {
+        window.localStorage.setItem(SOUND_KEY, on ? "off" : "on");
+      } catch {
+        // storage off
+      }
+      if (!on) unlockSound();
+      return !on;
+    });
+  }, []);
+
+  // A sound for each new move, and one when the game ends.
+  const heard = useRef(history.length);
+  useEffect(() => {
+    const grew = history.length > heard.current;
+    heard.current = history.length;
+    if (!grew || !sound || !lastMove) return;
+    if (outcome) playSound("end");
+    else if (lastMove.san.includes("+")) playSound("check");
+    else if (lastMove.captured) playSound("capture");
+    else playSound("move");
+  }, [history, sound, lastMove, outcome]);
+
+  // Time spent on each move: the clock restarts whenever a move is made or undone.
+  const stampMove = useCallback(() => {
+    const now = performance.now();
+    const spent = now - turnStart.current;
+    turnStart.current = now;
+    const ply = gameRef.current.history().length;
+    setMoveTimes((t) => [...t.slice(0, ply - 1), spent]);
+  }, []);
+  useEffect(() => {
+    turnStart.current = performance.now();
+  }, []);
+
+  // Say once when the game reaches a position Nikzad never had.
+  const announcedNew = useRef<number | null>(null);
+  useEffect(() => {
+    if (newAt !== null && announcedNew.current === null) {
+      announcedNew.current = newAt;
+      setAnnounce("This position never came up in Nikzad's games.");
+    }
+    if (newAt === null) announcedNew.current = null;
+  }, [newAt]);
 
   const resetRecord = useCallback(() => {
     saveRecord(EMPTY_RECORD);
@@ -275,7 +421,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
     const started = performance.now();
     evaluate(gamePlanes(game), 220)
       .then(async (logits) => {
-        const wait = MIN_THINK_MS - (performance.now() - started);
+        const wait = pace() - (performance.now() - started);
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
         if (id !== gameId.current) return;
         const move = pickMove(
@@ -283,6 +429,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
         );
         const played = gameRef.current.move(move.san);
         setAnnounce(`The bot played ${played.san}.`);
+        stampMove();
         sync();
       })
       .catch(() => {
@@ -302,6 +449,8 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
     evaluate,
     game,
     sync,
+    pace,
+    stampMove,
   ]);
 
   // Hints: the net's top picks for your side, on your turn.
@@ -340,11 +489,13 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
       } catch {
         return false;
       }
+      unlockSound();
+      stampMove();
       setPromotion(null);
       sync();
       return true;
     },
-    [myTurn, thinking, sync]
+    [myTurn, thinking, sync, stampMove]
   );
 
   const targets = useMemo(
@@ -382,6 +533,9 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
       gameId.current++;
       round.current++;
       gameRef.current = new Chess();
+      turnStart.current = performance.now();
+      setMoveTimes([]);
+      heard.current = 0;
       setPlayer(as);
       setOrientation(as === "w" ? "white" : "black");
       setResigned(false);
@@ -406,6 +560,9 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
     // Undo the bot's reply (if any) and your last move, so it's your turn again.
     if (g.history().length && g.turn() === player) g.undo();
     if (g.history().length && g.turn() !== player) g.undo();
+    turnStart.current = performance.now();
+    setMoveTimes((t) => t.slice(0, g.history().length));
+    heard.current = g.history().length;
     setThinking(false);
     setBotFailed(false);
     setResigned(false);
@@ -433,6 +590,8 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
       }
       const m = parseTypedMove(gameRef.current, text);
       if (m) {
+        unlockSound();
+        stampMove();
         setAnnounce(`You played ${m.san}.`);
         setTyped("");
         setTypedError("");
@@ -446,7 +605,7 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
         );
       }
     },
-    [typed, myTurn, thinking, sync]
+    [typed, myTurn, thinking, sync, stampMove]
   );
 
   // Square highlights: last move, check, selection and legal targets.
@@ -507,9 +666,14 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
             ? "Check. Your move."
             : "Your move.";
 
-  const movePairs: [string, string | undefined][] = [];
+  type Cell = { san: string; time?: number } | undefined;
+  const cell = (i: number): Cell =>
+    history[i] && { san: history[i].san, time: moveTimes[i] };
+  const movePairs: [Cell, Cell][] = [];
   for (let i = 0; i < history.length; i += 2)
-    movePairs.push([history[i].san, history[i + 1]?.san]);
+    movePairs.push([cell(i), cell(i + 1)]);
+  // The move list row after which the game left Nikzad's positions.
+  const newRow = newAt === null ? -1 : Math.floor((newAt - 1) / 2);
 
   return (
     <div>
@@ -607,6 +771,14 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
               >
                 {status}
               </p>
+              {note && !over && (
+                <p
+                  data-name="chess-note"
+                  className="mt-1.5 text-sm text-stone-600 dark:text-stone-300"
+                >
+                  {note}
+                </p>
+              )}
               {modelStatus === "error" && (
                 <button
                   type="button"
@@ -730,17 +902,27 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
                     : "The bot has white, so it moves first."}
                 </p>
               ) : (
-                <ol className="max-h-40 overflow-y-auto font-mono text-sm text-stone-700 lg:max-h-64 dark:text-stone-300">
+                <ol
+                  data-name="chess-moves"
+                  className="max-h-40 overflow-y-auto font-mono text-sm text-stone-700 lg:max-h-64 dark:text-stone-300"
+                >
                   {movePairs.map(([w, b], i) => (
-                    <li
-                      key={i}
-                      className="grid grid-cols-[2rem_1fr_1fr] gap-1 py-0.5"
-                    >
-                      <span className="text-stone-400 dark:text-stone-500">
-                        {i + 1}.
-                      </span>
-                      <span>{w}</span>
-                      <span>{b ?? ""}</span>
+                    <li key={i} className="py-0.5">
+                      <div className="grid grid-cols-[2rem_1fr_1fr] gap-1">
+                        <span className="text-stone-400 dark:text-stone-500">
+                          {i + 1}.
+                        </span>
+                        <MoveCell move={w} />
+                        <MoveCell move={b} />
+                      </div>
+                      {i === newRow && (
+                        <p
+                          data-name="chess-new-position"
+                          className="mt-1 mb-0.5 border-l-2 border-teal-700 pl-2 font-sans text-xs text-teal-700 dark:border-teal-400 dark:text-teal-400"
+                        >
+                          New position: it never came up in Nikzad&apos;s games.
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -826,7 +1008,24 @@ export function ChessGame({ initialFen }: { initialFen?: string } = {}) {
         <DockButton pressed={showPicks} onClick={() => setShowPicks((v) => !v)}>
           Hints
         </DockButton>
+        <DockButton pressed={sound} onClick={toggleSound}>
+          Sound
+        </DockButton>
       </Dock>
     </div>
+  );
+}
+
+function MoveCell({ move }: { move?: { san: string; time?: number } }) {
+  if (!move) return <span />;
+  return (
+    <span className="flex items-baseline justify-between gap-1 pr-2">
+      <span>{move.san}</span>
+      {move.time !== undefined && (
+        <span className="text-xs text-stone-400 tabular-nums dark:text-stone-500">
+          {formatMoveTime(move.time)}
+        </span>
+      )}
+    </span>
   );
 }

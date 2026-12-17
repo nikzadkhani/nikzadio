@@ -42,13 +42,20 @@ export default function ChessPage() {
               every game comes out a bit different. Turn on{" "}
               <strong>Hints</strong> to see what I&apos;d play in your position.
             </p>
+            <p>
+              After each bot move, a line under the status says how often I
+              played that move in that position, counted from the openings of
+              all my games. Once the game reaches a position I never had, the
+              move list marks the spot and the bot is on its own from there.
+            </p>
           </HowItWorks>
           <div className="space-y-4">
             <InfoCard title="Controls">
               Drag a piece, or tap it and then tap a highlighted square. You can
               also type moves like e4, Nf3 or O-O. Take back undoes your last
-              move and the bot&apos;s reply. A game counts toward your record
-              when it ends in mate, a draw or a resignation.
+              move and the bot&apos;s reply. The move list shows how long each
+              move took. Sound turns the move sounds on and off. A game counts
+              toward your record when it ends in mate, a draw or a resignation.
             </InfoCard>
             <InfoCard title="Credits">
               Base model: Maia by McIlroy-Young, Sen, Kleinberg and Anderson

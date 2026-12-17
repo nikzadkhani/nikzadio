@@ -11,6 +11,20 @@ The bot on `/playground/chess` is a Maia net fine-tuned on my chess.com games. I
 - `model.ts` names the model file. It's the one line to change when the model changes.
 - `model-cache.ts` keeps the file in the browser's Cache Storage, so repeat visits skip the download.
 - `use-maia.ts` loads the file and runs the net.
+- `book.ts` reads the opening book: which positions I reached in my first 20 plies, and what I played in the ones I had at least twice. `use-book.ts` loads it.
+- `sounds.ts` plays the move, capture, check and game-end sounds with the Web Audio API, so there are no sound files.
+
+## Rebuilding the opening book
+
+Export the games as one PGN and run:
+
+```
+python scripts/chess/build_book.py games.pgn khanini17 book.bin
+```
+
+It needs `python-chess`. Name the output `khanini17-book-<first 10 hex of its sha256>.bin`, put it in `public/chess/`, delete the old one, and change `BOOK` in `book.ts` and the counts in `__tests__/book.test.ts`.
+
+The file is a Bloom filter of every position reached by ply 20 (1% false positives), followed by a table of move counts for positions where I was to move in at least two games. Positions are keyed by the board, side to move and castling rights, hashed with 32-bit FNV-1a.
 
 ## Swapping in a new model
 
