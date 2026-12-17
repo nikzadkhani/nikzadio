@@ -3,7 +3,7 @@
 // buttons that match the rest of the site, mono only for live numbers and
 // code, and the same short transition everywhere.
 //
-// Only Segmented takes a callback, and none use hooks, so they all work in
+// Only Segmented and Slider take a callback, and none use hooks, so they all work in
 // server and client components.
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
@@ -259,6 +259,64 @@ export function Segmented<T extends string>({
         <p className="mt-1 text-xs leading-snug text-stone-500 dark:text-stone-400">
           {hint}
         </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Pick a number along a range, like a chance or a size, with the value shown
+ * beside the label. Arrow keys nudge it by one step.
+ */
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  format = String,
+  hint,
+  disabled,
+  className,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+  /** How the value reads next to the label, e.g. as a percentage. */
+  format?: (value: number) => string;
+  hint?: ReactNode;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <label className="block">
+        <span className="mb-1 flex items-baseline justify-between text-xs font-medium text-stone-500 dark:text-stone-400">
+          <span>{label}</span>
+          <span className="font-mono text-stone-900 tabular-nums dark:text-stone-100">
+            {format(value)}
+          </span>
+        </span>
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          disabled={disabled}
+          aria-valuetext={format(value)}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="block w-full accent-stone-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-900 disabled:cursor-not-allowed disabled:opacity-40 dark:accent-stone-100 dark:focus-visible:outline-stone-100"
+        />
+      </label>
+      {hint && (
+        <div className="mt-1 text-xs leading-snug text-stone-500 dark:text-stone-400">
+          {hint}
+        </div>
       )}
     </div>
   );

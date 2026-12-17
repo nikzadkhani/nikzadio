@@ -29,15 +29,16 @@ export default function FrozenLakePage() {
             each square right now.
           </p>
           <p>
-            It starts out hopeful: every move it hasn&apos;t tried yet looks
-            worth trying, and when two moves look equally good it picks one at
-            random. Pick Hopeless to watch a penguin that starts with no hope at
-            all and walks into the left wall forever.
+            Every move it hasn&apos;t tried yet starts out looking worth trying,
+            so it tries each one. When two moves look equally good, it picks one
+            at random.
           </p>
           <p>
-            On slippery ice a move goes where the penguin meant only a third of
-            the time, so even a perfect penguin falls in sometimes. Next to its
-            odds you can see the best odds any penguin could get on that lake.
+            Slip chance sets how often a step slides sideways instead of going
+            where it was aimed, half the time to each side. A slide into the
+            edge of the lake leaves the penguin where it was. On slippery ice
+            even a perfect penguin falls in sometimes, so next to its odds you
+            can see the best odds any penguin could get on that lake.
           </p>
         </HowItWorks>
       }

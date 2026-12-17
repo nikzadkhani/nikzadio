@@ -14,6 +14,10 @@ if (!("PointerEvent" in window)) {
 }
 
 const penguin = () => screen.getByTestId("penguin");
+const setSlip = (percent: number) =>
+  fireEvent.change(screen.getByRole("slider", { name: /Slip chance/ }), {
+    target: { value: String(percent) },
+  });
 const press = (key: string) =>
   fireEvent.keyDown(screen.getByRole("grid"), { key });
 
@@ -116,14 +120,61 @@ describe("FrozenLakePlayground", () => {
     it("slides sideways on slippery ice", () => {
       render(<FrozenLakePlayground />);
       fireEvent.click(screen.getByRole("radio", { name: "4" }));
-      fireEvent.click(screen.getByRole("radio", { name: "Slippery" }));
-      expect(screen.getByText(/a step can slide sideways/)).toBeDefined();
+      setSlip(40);
+      expect(
+        screen.getByText(/a step slides sideways 40% of the time/)
+      ).toBeDefined();
       // The first of the three outcomes: a slide to the right of where it aimed.
       vi.spyOn(Math, "random").mockReturnValue(0);
       press("ArrowRight");
       expect(penguin().getAttribute("data-at")).toBe("4");
       expect(penguin().getAttribute("data-mood")).toBe("slid");
       expect(screen.getByText("Whee! It slid down instead.")).toBeDefined();
+    });
+
+    it("explains what the slip chance does", () => {
+      render(<FrozenLakePlayground />);
+      expect(screen.getByTestId("slip-odds").textContent).toMatch(
+        /Every step goes where you aim/
+      );
+      setSlip(30);
+      expect(screen.getByTestId("slip-odds").textContent).toBe(
+        "Aim up and it goes up 70% of the time. It slides left 15% and right 15% of the time."
+      );
+      // One penguin, with no second kind to pick.
+      expect(screen.queryByRole("radio", { name: "Hopeless" })).toBeNull();
+    });
+
+    it("steers from the buttons beside the lake, and leaves toggles to the toggles", () => {
+      render(<FrozenLakePlayground />);
+      // Keyboard on a plain button still steers.
+      fireEvent.keyDown(screen.getByRole("button", { name: "Start over" }), {
+        key: "ArrowRight",
+      });
+      expect(penguin().getAttribute("data-at")).toBe("1");
+      // Arrow keys on a toggle move the toggle and leave the penguin alone.
+      const size8 = screen.getByRole("radio", { name: "8" });
+      fireEvent.keyDown(size8, { key: "ArrowRight" });
+      expect(
+        screen.getByRole("radio", { name: "10" }).getAttribute("aria-checked")
+      ).toBe("true");
+      expect(penguin().getAttribute("data-at")).toBe("0");
+    });
+
+    it("hands focus back to the lake after a toggle is clicked", () => {
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame"] });
+      render(<FrozenLakePlayground />);
+      fireEvent.click(screen.getByRole("radio", { name: "4" }), { detail: 1 });
+      act(() => {
+        vi.advanceTimersByTime(20);
+      });
+      vi.useRealTimers();
+      expect(document.activeElement).toBe(screen.getByRole("grid"));
+      press("ArrowRight");
+      expect(penguin().getAttribute("data-at")).toBe("1");
+      expect(
+        screen.getByRole("radio", { name: "4" }).getAttribute("aria-checked")
+      ).toBe("true");
     });
 
     it("hides the move buttons while it learns on its own", () => {
@@ -165,11 +216,13 @@ describe("FrozenLakePlayground", () => {
 
   it("only offers slippery ice on 8x8 and smaller", () => {
     renderLearning();
+    setSlip(20);
     fireEvent.click(screen.getByRole("radio", { name: "12" }));
-    expect(
-      (screen.getByRole("radio", { name: "Slippery" }) as HTMLButtonElement)
-        .disabled
-    ).toBe(true);
+    const slider = screen.getByRole("slider", {
+      name: /Slip chance/,
+    }) as HTMLInputElement;
+    expect(slider.disabled).toBe(true);
+    expect(slider.value).toBe("0");
     expect(screen.getAllByRole("gridcell")).toHaveLength(144);
   });
 
@@ -187,7 +240,7 @@ describe("FrozenLakePlayground", () => {
         ],
       });
       renderLearning();
-      fireEvent.click(screen.getByRole("button", { name: "Fast" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Fast" }));
       fireEvent.click(screen.getByRole("button", { name: "Train" }));
       expect(screen.getByRole("button", { name: "Pause" })).toBeDefined();
       for (
@@ -251,13 +304,16 @@ describe("FrozenLakePlayground", () => {
       });
       renderLearning();
       fireEvent.click(screen.getByRole("radio", { name: "4" }));
-      fireEvent.click(screen.getByRole("radio", { name: "Slippery" }));
+      setSlip(60);
       expect(screen.getByText("Why these arrows")).toBeDefined();
+      expect(
+        screen.getByText(/a move goes the way it aims 40% of the time/)
+      ).toBeDefined();
       // No odds to show before it has trained.
       expect(screen.getByText("Odds now").nextElementSibling?.textContent).toBe(
         "–"
       );
-      fireEvent.click(screen.getByRole("button", { name: "Fast" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Fast" }));
       fireEvent.click(screen.getByRole("button", { name: "Train" }));
       for (
         let i = 0;
@@ -287,7 +343,7 @@ describe("FrozenLakePlayground", () => {
         ],
       });
       renderLearning();
-      fireEvent.click(screen.getByRole("button", { name: "Step by step" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Step by step" }));
       fireEvent.click(screen.getByRole("button", { name: "Train" }));
       for (let i = 0; i < 60; i++) {
         act(() => {
@@ -300,32 +356,6 @@ describe("FrozenLakePlayground", () => {
       ).toBeGreaterThan(0);
       fireEvent.click(screen.getByRole("button", { name: "Pause" }));
       expect(screen.getByText("Paused.")).toBeDefined();
-    });
-
-    it("shows the hopeless penguin never winning, and stops exactly at the cap", () => {
-      vi.useFakeTimers({
-        toFake: [
-          "requestAnimationFrame",
-          "cancelAnimationFrame",
-          "performance",
-        ],
-      });
-      renderLearning();
-      fireEvent.click(screen.getByRole("radio", { name: "Hopeless" }));
-      expect(screen.getByText(/pushes left into the wall/)).toBeDefined();
-      fireEvent.click(screen.getByRole("button", { name: "Fast" }));
-      fireEvent.click(screen.getByRole("button", { name: "Train" }));
-      for (let i = 0; i < 60 * 30 && !screen.queryByText(/Still no win/); i++) {
-        act(() => {
-          vi.advanceTimersByTime(16);
-        });
-      }
-      expect(
-        screen.getByText("Still no win after 2,000 episodes.")
-      ).toBeDefined();
-      expect(screen.getByText("Episodes").nextElementSibling?.textContent).toBe(
-        "2,000"
-      );
     });
   });
 });
