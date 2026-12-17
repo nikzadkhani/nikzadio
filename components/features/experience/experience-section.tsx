@@ -41,7 +41,7 @@ export function ExperienceSection() {
 
   return (
     <section data-name="experience-section" id="experience-section">
-      <SectionHeading>Professional History</SectionHeading>
+      <SectionHeading>Professional history</SectionHeading>
 
       <motion.div
         className="flex flex-col"
