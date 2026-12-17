@@ -10,12 +10,15 @@ import {
 } from "react";
 import { cn } from "@/utils/cn";
 import {
-  Dock,
-  DockButton,
+  ActionButton,
+  Choice,
+  ControlGroup,
+  ControlRow,
+  IconButton,
   InfoCard,
-  Segmented,
-  Stage,
-  StatChip,
+  PlayCard,
+  Readouts,
+  Toggle,
 } from "@/features/playground";
 import { LOOKS } from "./looks";
 import { createRenderer, type Renderer } from "./renderer";
@@ -56,6 +59,34 @@ export function describeMatrix(m: Float32Array, world: World): string {
 const animalCount = (t: ThemeId) =>
   THEMES[t].animals.reduce((n, [, k]) => n + k, 0);
 
+/** what the theme picker shows: one of the themes, or the original tank */
+type View = ThemeId | "original";
+const VIEWS: View[] = [...THEME_IDS, "original"];
+const viewLabel = (v: View) =>
+  v === "original" ? "Original" : THEMES[v].label;
+/** the original tank swims the reef's animals, drawn the old way */
+const worldTheme = (v: View): ThemeId => (v === "original" ? "reef" : v);
+
+const icon = {
+  pause: (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <rect x="4" y="3" width="2.5" height="10" rx="0.5" />
+      <rect x="9.5" y="3" width="2.5" height="10" rx="0.5" />
+    </svg>
+  ),
+  play: (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M5 3.2v9.6a.5.5 0 0 0 .77.42l7.2-4.8a.5.5 0 0 0 0-.84l-7.2-4.8A.5.5 0 0 0 5 3.2Z" />
+    </svg>
+  ),
+};
+
+/** how far the tank turns when dragged, in degrees */
+const YAW_LIMIT = 75;
+const PITCH_MIN = -4;
+const PITCH_MAX = 30;
+const PITCH_REST = 7;
+
 const REDUCED = "(prefers-reduced-motion: reduce)";
 function subscribeReduced(cb: () => void) {
   const mq = window.matchMedia?.(REDUCED);
@@ -78,8 +109,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
   const worldRef = useRef<World>(createWorld({ seed, theme: "reef" }));
   const rendererRef = useRef<Renderer | null>(null);
 
-  const [original, setOriginal] = useState(false);
-  const [theme, setTheme] = useState<ThemeId>("reef");
+  const [view, setView] = useState<View>("reef");
   const [paused, setPaused] = useState(false);
   const [calm, setCalm] = useState(false);
   const [shark, setShark] = useState(true);
@@ -96,6 +126,8 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
   const [matrixText, setMatrixText] = useState("");
   const [announce, setAnnounce] = useState("");
 
+  const original = view === "original";
+  const theme = worldTheme(view);
   const newLook = theme;
   const hasShark = THEMES[theme].shark !== null;
   const sharkHunts = hasShark && SHARKS[THEMES[theme].shark!].hunts;
@@ -111,6 +143,8 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     showMath,
     yaw: 0,
     yawTarget: 0,
+    pitch: PITCH_REST,
+    pitchTarget: PITCH_REST,
     reducedMotion,
   });
   const wakeRef = useRef<() => void>(() => {});
@@ -236,6 +270,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
         split: 1,
         time,
         yaw: s.yaw,
+        pitch: s.pitch,
         highlight: s.showMath ? world.watchedId : -1,
       });
     };
@@ -263,7 +298,8 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
         n++;
       }
       if (n === 4) acc = 0; // a long stall: drop the backlog rather than fast-forward
-      s.yaw += (s.yawTarget - s.yaw) * 0.04;
+      s.yaw += (s.yawTarget - s.yaw) * 0.2;
+      s.pitch += (s.pitchTarget - s.pitch) * 0.2;
       draw();
 
       // adaptive resolution: a struggling GPU gets fewer pixels, never more again
@@ -376,28 +412,31 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
   }, []);
 
   // ---------- themes ----------
-  const pickTheme = (id: ThemeId) => {
-    if (id === theme) return;
+  const pickView = (next: View) => {
+    if (next === view) return;
     const old = worldRef.current;
-    const w = createWorld({ seed, theme: id });
-    w.sharkOn = old.sharkOn;
-    w.calm = old.calm;
-    worldRef.current = w;
-    setTheme(id);
-    setStats((s) => ({
-      ...s,
-      fish: w.fish.length,
-      fed: 0,
-      eaten: 0,
-      caught: 0,
-    }));
-    setOriginal(false);
-    setAnnounce(`${THEMES[id].label}. ${w.fish.length} animals in the tank.`);
+    let w = old;
+    // the reef and the original share one tank, so switching between them keeps the fish
+    if (worldTheme(next) !== old.theme) {
+      w = createWorld({ seed, theme: worldTheme(next) });
+      w.sharkOn = old.sharkOn;
+      w.calm = old.calm;
+      worldRef.current = w;
+      setStats((s) => ({
+        ...s,
+        fish: w.fish.length,
+        fed: 0,
+        eaten: 0,
+        caught: 0,
+      }));
+    }
+    setView(next);
+    setAnnounce(`${viewLabel(next)}. ${w.fish.length} animals in the tank.`);
   };
 
   // ---------- feeding ----------
-  const dropAt = useCallback((x: number, y: number) => {
-    feed(worldRef.current, x, y);
+  const dropAt = useCallback((x: number, y: number, z = 0) => {
+    feed(worldRef.current, x, y, z);
     // count the feed now rather than at the next 500 ms stats tick
     const fed = worldRef.current.stats.fed;
     setStats((s) => ({ ...s, fed }));
@@ -413,28 +452,63 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     dropAt((r() - 0.5) * w.box.x * 1.4, w.box.y * (0.2 + r() * 0.6));
   };
 
-  const tap = useRef<{ x: number; y: number; t: number; id: number } | null>(
-    null
-  );
-  const onPointerDown = (e: React.PointerEvent) => {
+  // a short tap drops food; a drag turns the tank
+  const tap = useRef<{
+    x: number;
+    y: number;
+    t: number;
+    id: number;
+    yaw: number;
+    pitch: number;
+    dragging: boolean;
+  } | null>(null);
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
     tap.current = {
       x: e.clientX,
       y: e.clientY,
       t: performance.now(),
       id: e.pointerId,
+      yaw: live.current.yawTarget,
+      pitch: live.current.pitchTarget,
+      dragging: false,
     };
   };
-  const onPointerUp = (e: React.PointerEvent) => {
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const t = tap.current;
+    if (!t || t.id !== e.pointerId) return;
+    const dx = e.clientX - t.x,
+      dy = e.clientY - t.y;
+    if (!t.dragging) {
+      if (Math.hypot(dx, dy) <= 10) return;
+      t.dragging = true;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    const w = e.currentTarget.clientWidth || 1;
+    const s = live.current;
+    s.yawTarget = Math.max(
+      -YAW_LIMIT,
+      Math.min(YAW_LIMIT, t.yaw + (dx / w) * 180)
+    );
+    // a finger drags sideways only, so the page still scrolls up and down
+    if (e.pointerType !== "touch")
+      s.pitchTarget = Math.max(
+        PITCH_MIN,
+        Math.min(PITCH_MAX, t.pitch + (dy / w) * 120)
+      );
+    // with nothing animating, turn straight to the new angle
+    if (s.reducedMotion || s.paused) {
+      s.yaw = s.yawTarget;
+      s.pitch = s.pitchTarget;
+    }
+    wakeRef.current();
+  };
+  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const t = tap.current;
     tap.current = null;
     if (!t || t.id !== e.pointerId) return;
     // a tap, not a scroll or a drag
-    if (
-      Math.hypot(e.clientX - t.x, e.clientY - t.y) > 10 ||
-      performance.now() - t.t > 700
-    )
-      return;
+    if (t.dragging || performance.now() - t.t > 700) return;
     const canvas = canvasRef.current,
       r = rendererRef.current;
     if (!canvas || !r) return;
@@ -443,15 +517,18 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
       ((e.clientX - rect.left) / rect.width) * canvas.width,
       ((e.clientY - rect.top) / rect.height) * canvas.height
     );
-    if (hit) dropAt(hit[0], hit[1]);
+    if (hit) dropAt(hit[0], hit[1], hit[2]);
   };
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || live.current.reducedMotion) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    live.current.yawTarget = ((e.clientX - rect.left) / rect.width - 0.5) * 7;
-  };
-  const onPointerLeave = () => {
-    live.current.yawTarget = 0;
+  const resetView = () => {
+    const s = live.current;
+    s.yawTarget = 0;
+    s.pitchTarget = PITCH_REST;
+    // with nothing animating, turn straight to the new angle
+    if (s.reducedMotion || s.paused) {
+      s.yaw = 0;
+      s.pitch = PITCH_REST;
+    }
+    wakeRef.current();
   };
 
   const look = LOOKS[newLook];
@@ -471,48 +548,96 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     </span>
   );
 
+  const toggleMath = (on: boolean) => {
+    const m = rendererRef.current?.watchedMatrix;
+    if (on && m) setMatrixText(describeMatrix(m, worldRef.current));
+    setShowMath(on);
+  };
+
   return (
     <div className="space-y-6">
       <div>
-        <Stage label="Aquarium" className="p-3 sm:p-4">
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-1">
-            <Segmented
-              label="Theme"
-              value={theme}
-              options={THEME_IDS.map((id) => ({
-                value: id,
-                label: THEMES[id].label,
-              }))}
-              onChange={pickTheme}
-              className="w-full max-w-sm sm:w-80"
-            />
-            <div className="flex flex-wrap gap-x-5 gap-y-1" aria-live="off">
-              <StatChip label="Animals" value={stats.fish} />
-              <StatChip
-                label="Fed"
-                value={stats.fed}
-                tone={stats.eaten > 0 ? "good" : "neutral"}
+        <PlayCard
+          label="Aquarium"
+          controls={
+            <>
+              <ControlRow>
+                <ActionButton
+                  variant="primary"
+                  className="flex-1"
+                  onClick={feedRandom}
+                >
+                  Feed the fish
+                </ActionButton>
+                <IconButton
+                  label={paused ? "Play" : "Pause"}
+                  pressed={paused}
+                  onClick={() => setPaused((p) => !p)}
+                >
+                  {paused ? icon.play : icon.pause}
+                </IconButton>
+              </ControlRow>
+              <Choice
+                label="Theme"
+                value={view}
+                options={VIEWS.map((id) => ({
+                  value: id,
+                  label: viewLabel(id),
+                }))}
+                onChange={pickView}
               />
-              {shark && sharkHunts && (
-                <StatChip label="Caught" value={stats.caught} />
-              )}
-            </div>
-          </div>
-
+              <ControlGroup title="Show">
+                {hasShark && (
+                  <Toggle label="Shark" checked={shark} onChange={setShark} />
+                )}
+                <Toggle
+                  label="Calm water"
+                  checked={calmNow}
+                  disabled={reducedMotion}
+                  hint={
+                    reducedMotion
+                      ? "On because your device asks for less motion"
+                      : undefined
+                  }
+                  onChange={setCalm}
+                />
+                <Toggle
+                  label="The math"
+                  checked={showMath}
+                  onChange={toggleMath}
+                />
+              </ControlGroup>
+              <Readouts
+                className="mt-auto border-t border-stone-200 pt-3 dark:border-stone-800"
+                items={[
+                  { label: "Animals", value: stats.fish },
+                  {
+                    label: "Fed",
+                    value: stats.fed,
+                    tone: stats.eaten > 0 ? "good" : "neutral",
+                  },
+                  ...(shark && sharkHunts
+                    ? [{ label: "Caught", value: stats.caught }]
+                    : []),
+                ]}
+              />
+            </>
+          }
+        >
           <div
             ref={wrapRef}
             data-name="aquarium-tank"
             className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-black select-none sm:aspect-[16/9]"
-            onPointerMove={onPointerMove}
-            onPointerLeave={onPointerLeave}
           >
             <canvas
               ref={canvasRef}
               role="img"
-              aria-label={`A 3D ${original ? "original" : look.label.toLowerCase()} tank. Tap the water, or press Feed, to drop food.`}
-              className="absolute inset-0 h-full w-full cursor-crosshair touch-manipulation"
+              aria-label={`A 3D ${original ? "original" : look.label.toLowerCase()} tank. Drag to turn it. Tap the water, or press Feed the fish, to drop food.`}
+              className="absolute inset-0 h-full w-full cursor-grab touch-pan-y active:cursor-grabbing"
               onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
+              onDoubleClick={resetView}
               onPointerCancel={() => (tap.current = null)}
             />
             {failed && (
@@ -521,59 +646,17 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
               </div>
             )}
             {!failed && (
-              <>
-                <div className="absolute top-3 left-3">
-                  {label(original ? "Original" : look.label)}
-                </div>
-              </>
+              <div className="absolute top-3 left-3">
+                {label(original ? "Original" : look.label)}
+              </div>
             )}
           </div>
-          <div className="h-8" aria-hidden />
-        </Stage>
-        <Dock label="Aquarium controls">
-          <DockButton variant="primary" onClick={feedRandom}>
-            Feed
-          </DockButton>
-          <DockButton pressed={paused} onClick={() => setPaused((p) => !p)}>
-            {paused ? "Play" : "Pause"}
-          </DockButton>
-          <DockButton
-            pressed={calmNow}
-            disabled={reducedMotion}
-            onClick={() => setCalm((c) => !c)}
-            title={
-              reducedMotion
-                ? "On because your device asks for reduced motion"
-                : undefined
-            }
-          >
-            Calm
-          </DockButton>
-          {hasShark && (
-            <DockButton pressed={shark} onClick={() => setShark((s) => !s)}>
-              Shark
-            </DockButton>
+          {simple && !failed && (
+            <p className="mt-3 text-center text-xs text-stone-500 dark:text-stone-400">
+              This browser has no WebGL, so the tank is drawn more simply here.
+            </p>
           )}
-          <DockButton pressed={original} onClick={() => setOriginal((o) => !o)}>
-            Original
-          </DockButton>
-          <DockButton
-            pressed={showMath}
-            onClick={() => {
-              const m = rendererRef.current?.watchedMatrix;
-              if (!showMath && m)
-                setMatrixText(describeMatrix(m, worldRef.current));
-              setShowMath(!showMath);
-            }}
-          >
-            Math
-          </DockButton>
-        </Dock>
-        {simple && !failed && (
-          <p className="mt-3 text-center text-xs text-stone-500 dark:text-stone-400">
-            This browser has no WebGL, so the tank is drawn more simply here.
-          </p>
-        )}
+        </PlayCard>
         <p className="sr-only" aria-live="polite">
           {announce}
         </p>
@@ -599,23 +682,30 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             <p>
               Every body, fin, coral branch and kelp blade is a sphere or cone
               placed with push, translate, rotate, scale and pop, the way OpenGL
-              1.x does it. Press <span className="font-medium">Math</span> to
-              watch one fish&apos;s matrix change as it swims.
+              1.x does it. Turn on <span className="font-medium">The math</span>{" "}
+              to watch one fish&apos;s matrix change as it swims.
             </p>
           </InfoCard>
         )}
         <InfoCard title="Who lives here">
           <ul className="space-y-1.5">
-            {THEMES[theme].animals.map(([id]) => (
-              <li key={id}>
-                <span className="font-medium">{SPECIES[id].name}.</span>{" "}
-                {SPECIES[id].note}
+            {original && (
+              <li>
+                <span className="font-medium">Fish.</span> Every animal is drawn
+                as the same plain fish.
               </li>
-            ))}
+            )}
+            {!original &&
+              THEMES[theme].animals.map(([id]) => (
+                <li key={id}>
+                  <span className="font-medium">{SPECIES[id].name}.</span>{" "}
+                  {SPECIES[id].note}
+                </li>
+              ))}
             {hasShark && (
               <li>
                 <span className="font-medium">
-                  {SHARKS[THEMES[theme].shark!].name}.
+                  {original ? "Shark" : SHARKS[THEMES[theme].shark!].name}.
                 </span>{" "}
                 {SHARKS[THEMES[theme].shark!].note}
               </li>
