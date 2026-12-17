@@ -43,7 +43,7 @@ describe("Aquarium", () => {
     stubContext(null);
     render(<Aquarium />);
     expect(await screen.findByText(/can't draw the tank/i)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Feed" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Feed the fish" })).toBeTruthy();
     expect(
       screen
         .getByRole("radio", { name: "Original" })
@@ -65,7 +65,7 @@ describe("Aquarium", () => {
     expect(log.draws).toBeGreaterThan(0);
     expect(log.badMatrix).toBe(0);
 
-    fireEvent.click(screen.getByRole("button", { name: "Feed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Feed the fish" }));
     unmount();
     expect(log.buffersDeleted).toBe(log.buffersMade);
     expect(lose).toHaveBeenCalled();
@@ -84,7 +84,7 @@ describe("Aquarium", () => {
       /original tank/
     );
     // the original tank keeps the reef's shark
-    expect(screen.getByRole("button", { name: "Shark" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Shark" })).toBeTruthy();
     const kelp = screen.getByRole("radio", { name: "Kelp forest" });
     fireEvent.click(kelp);
     expect(kelp.getAttribute("aria-checked")).toBe("true");
@@ -144,22 +144,22 @@ describe("Aquarium", () => {
   it("the deep sea has no shark, and each theme lists who lives there", () => {
     stubContext(null);
     render(<Aquarium />);
-    expect(screen.getByRole("button", { name: "Shark" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Shark" })).toBeTruthy();
     expect(screen.getByText(/Clownfish\./)).toBeTruthy();
     expect(screen.getByText(/Blacktip reef shark\./)).toBeTruthy();
     act(() => {
       fireEvent.click(screen.getByRole("radio", { name: "Deep sea" }));
     });
-    expect(screen.queryByRole("button", { name: "Shark" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Shark" })).toBeNull();
     expect(screen.getByText(/Anglerfish\./)).toBeTruthy();
     expect(screen.queryByText(/shark\./i)).toBeNull();
   });
 
-  it("Math opens the live matrix card", () => {
+  it("The math switch opens the live matrix card", () => {
     stubContext(null);
     render(<Aquarium />);
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Math" }));
+      fireEvent.click(screen.getByRole("switch", { name: "The math" }));
     });
     expect(screen.getByText(/model matrix, live/i)).toBeTruthy();
   });

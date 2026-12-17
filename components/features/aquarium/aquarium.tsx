@@ -10,12 +10,15 @@ import {
 } from "react";
 import { cn } from "@/utils/cn";
 import {
-  Dock,
-  DockButton,
+  ActionButton,
+  Choice,
+  ControlGroup,
+  ControlRow,
+  IconButton,
   InfoCard,
-  Segmented,
-  Stage,
-  StatChip,
+  PlayCard,
+  Readouts,
+  Toggle,
 } from "@/features/playground";
 import { LOOKS } from "./looks";
 import { createRenderer, type Renderer } from "./renderer";
@@ -63,6 +66,20 @@ const viewLabel = (v: View) =>
   v === "original" ? "Original" : THEMES[v].label;
 /** the original tank swims the reef's animals, drawn the old way */
 const worldTheme = (v: View): ThemeId => (v === "original" ? "reef" : v);
+
+const icon = {
+  pause: (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <rect x="4" y="3" width="2.5" height="10" rx="0.5" />
+      <rect x="9.5" y="3" width="2.5" height="10" rx="0.5" />
+    </svg>
+  ),
+  play: (
+    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M5 3.2v9.6a.5.5 0 0 0 .77.42l7.2-4.8a.5.5 0 0 0 0-.84l-7.2-4.8A.5.5 0 0 0 5 3.2Z" />
+    </svg>
+  ),
+};
 
 /** how far the tank turns when dragged, in degrees */
 const YAW_LIMIT = 75;
@@ -531,34 +548,82 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
     </span>
   );
 
+  const toggleMath = (on: boolean) => {
+    const m = rendererRef.current?.watchedMatrix;
+    if (on && m) setMatrixText(describeMatrix(m, worldRef.current));
+    setShowMath(on);
+  };
+
   return (
     <div className="space-y-6">
       <div>
-        <Stage label="Aquarium" className="p-3 sm:p-4">
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-1">
-            <Segmented
-              label="Theme"
-              value={view}
-              options={VIEWS.map((id) => ({
-                value: id,
-                label: viewLabel(id),
-              }))}
-              onChange={pickView}
-              className="w-full max-w-md sm:w-[26rem]"
-            />
-            <div className="flex flex-wrap gap-x-5 gap-y-1" aria-live="off">
-              <StatChip label="Animals" value={stats.fish} />
-              <StatChip
-                label="Fed"
-                value={stats.fed}
-                tone={stats.eaten > 0 ? "good" : "neutral"}
+        <PlayCard
+          label="Aquarium"
+          controls={
+            <>
+              <ControlRow>
+                <ActionButton
+                  variant="primary"
+                  className="flex-1"
+                  onClick={feedRandom}
+                >
+                  Feed the fish
+                </ActionButton>
+                <IconButton
+                  label={paused ? "Play" : "Pause"}
+                  pressed={paused}
+                  onClick={() => setPaused((p) => !p)}
+                >
+                  {paused ? icon.play : icon.pause}
+                </IconButton>
+              </ControlRow>
+              <Choice
+                label="Theme"
+                value={view}
+                options={VIEWS.map((id) => ({
+                  value: id,
+                  label: viewLabel(id),
+                }))}
+                onChange={pickView}
               />
-              {shark && sharkHunts && (
-                <StatChip label="Caught" value={stats.caught} />
-              )}
-            </div>
-          </div>
-
+              <ControlGroup title="Show">
+                {hasShark && (
+                  <Toggle label="Shark" checked={shark} onChange={setShark} />
+                )}
+                <Toggle
+                  label="Calm water"
+                  checked={calmNow}
+                  disabled={reducedMotion}
+                  hint={
+                    reducedMotion
+                      ? "On because your device asks for less motion"
+                      : undefined
+                  }
+                  onChange={setCalm}
+                />
+                <Toggle
+                  label="The math"
+                  checked={showMath}
+                  onChange={toggleMath}
+                />
+              </ControlGroup>
+              <Readouts
+                className="mt-auto border-t border-stone-200 pt-3 dark:border-stone-800"
+                items={[
+                  { label: "Animals", value: stats.fish },
+                  {
+                    label: "Fed",
+                    value: stats.fed,
+                    tone: stats.eaten > 0 ? "good" : "neutral",
+                  },
+                  ...(shark && sharkHunts
+                    ? [{ label: "Caught", value: stats.caught }]
+                    : []),
+                ]}
+              />
+            </>
+          }
+        >
           <div
             ref={wrapRef}
             data-name="aquarium-tank"
@@ -567,7 +632,7 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             <canvas
               ref={canvasRef}
               role="img"
-              aria-label={`A 3D ${original ? "original" : look.label.toLowerCase()} tank. Drag to turn it. Tap the water, or press Feed, to drop food.`}
+              aria-label={`A 3D ${original ? "original" : look.label.toLowerCase()} tank. Drag to turn it. Tap the water, or press Feed the fish, to drop food.`}
               className="absolute inset-0 h-full w-full cursor-grab touch-pan-y active:cursor-grabbing"
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
@@ -581,56 +646,17 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
               </div>
             )}
             {!failed && (
-              <>
-                <div className="absolute top-3 left-3">
-                  {label(original ? "Original" : look.label)}
-                </div>
-              </>
+              <div className="absolute top-3 left-3">
+                {label(original ? "Original" : look.label)}
+              </div>
             )}
           </div>
-          <div className="h-8" aria-hidden />
-        </Stage>
-        <Dock label="Aquarium controls">
-          <DockButton variant="primary" onClick={feedRandom}>
-            Feed
-          </DockButton>
-          <DockButton pressed={paused} onClick={() => setPaused((p) => !p)}>
-            {paused ? "Play" : "Pause"}
-          </DockButton>
-          <DockButton
-            pressed={calmNow}
-            disabled={reducedMotion}
-            onClick={() => setCalm((c) => !c)}
-            title={
-              reducedMotion
-                ? "On because your device asks for reduced motion"
-                : undefined
-            }
-          >
-            Calm
-          </DockButton>
-          {hasShark && (
-            <DockButton pressed={shark} onClick={() => setShark((s) => !s)}>
-              Shark
-            </DockButton>
+          {simple && !failed && (
+            <p className="mt-3 text-center text-xs text-stone-500 dark:text-stone-400">
+              This browser has no WebGL, so the tank is drawn more simply here.
+            </p>
           )}
-          <DockButton
-            pressed={showMath}
-            onClick={() => {
-              const m = rendererRef.current?.watchedMatrix;
-              if (!showMath && m)
-                setMatrixText(describeMatrix(m, worldRef.current));
-              setShowMath(!showMath);
-            }}
-          >
-            Math
-          </DockButton>
-        </Dock>
-        {simple && !failed && (
-          <p className="mt-3 text-center text-xs text-stone-500 dark:text-stone-400">
-            This browser has no WebGL, so the tank is drawn more simply here.
-          </p>
-        )}
+        </PlayCard>
         <p className="sr-only" aria-live="polite">
           {announce}
         </p>
@@ -656,8 +682,8 @@ export function Aquarium({ seed }: { seed?: number } = {}) {
             <p>
               Every body, fin, coral branch and kelp blade is a sphere or cone
               placed with push, translate, rotate, scale and pop, the way OpenGL
-              1.x does it. Press <span className="font-medium">Math</span> to
-              watch one fish&apos;s matrix change as it swims.
+              1.x does it. Turn on <span className="font-medium">The math</span>{" "}
+              to watch one fish&apos;s matrix change as it swims.
             </p>
           </InfoCard>
         )}
