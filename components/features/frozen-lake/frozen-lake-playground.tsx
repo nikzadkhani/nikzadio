@@ -59,7 +59,7 @@ type Speed = keyof typeof SPEEDS;
 
 /** The slip chance slider, in percent. */
 const SLIP_MAX = 60;
-const SLIP_STEP = 5;
+const SLIP_STEP = 10;
 
 /** Stop on its own after this many episodes without mastering the lake. */
 const EPISODE_CAP = 2000;
@@ -631,7 +631,7 @@ export function FrozenLakePlayground() {
   return (
     <div ref={rootRef} onClick={onClickControl} className="space-y-8">
       <Stage label="Frozen Lake">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
           <div>
             <Segmented
               label="Mode"
