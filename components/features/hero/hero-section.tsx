@@ -22,7 +22,7 @@ export function HeroSection() {
   };
 
   return (
-    <section className="mb-12 flex flex-col justify-center sm:mb-24 sm:min-h-[70vh]">
+    <section className="flex flex-col justify-center sm:min-h-[70vh]">
       <motion.div
         variants={container}
         initial="hidden"

@@ -13,6 +13,7 @@ import {
   previewSrc,
   type Experiment,
 } from "./registry";
+import { SectionHeading } from "@/ui/section-heading";
 
 const list: Variants = {
   hidden: { opacity: 0 },
@@ -35,12 +36,7 @@ export function PlaygroundSection({
 }) {
   return (
     <section data-name="playground-section">
-      <h2 className="mb-6 ml-1 text-sm font-semibold tracking-widest text-stone-900 uppercase sm:mb-8 dark:text-stone-100">
-        Playground
-      </h2>
-      <p className="mb-8 ml-1 max-w-xl text-lg leading-relaxed text-stone-600 dark:text-stone-300">
-        Some small things I made for fun. Click one to play with it.
-      </p>
+      <SectionHeading>Playground</SectionHeading>
 
       {experiments.length > 0 ? (
         <motion.ul

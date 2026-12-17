@@ -3,13 +3,12 @@ import { PUBLICATIONS } from "data/portfolio";
 import { formatDate } from "utils/date";
 
 import { motion } from "framer-motion";
+import { SectionHeading } from "@/ui/section-heading";
 
 export function PublicationsSection() {
   return (
-    <section className="sm:mb-32">
-      <h2 className="mb-6 ml-1 sm:mb-12 text-sm font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
-        Publications
-      </h2>
+    <section>
+      <SectionHeading>Publications</SectionHeading>
       <motion.div
         className="space-y-12"
         variants={{

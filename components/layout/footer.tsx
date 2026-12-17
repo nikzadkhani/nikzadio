@@ -2,7 +2,7 @@
 
 export function Footer() {
   return (
-    <footer className="mt-48 border-t border-stone-200 pt-12 pb-12 dark:border-stone-800">
+    <footer className="border-t border-stone-200 pt-12 pb-12 dark:border-stone-800">
       <div className="text-sm text-stone-500 dark:text-stone-400">
         <div className="space-y-6">
           <h3 className="mb-4 text-xs font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
