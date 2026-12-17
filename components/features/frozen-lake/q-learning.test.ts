@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   CLASSIC_4,
   CLASSIC_8,
+  GYM_SLIP,
   adaptAgent,
   buildEnv,
   chanceByState,
@@ -28,7 +29,7 @@ function trainUntilMastered(
   maxEpisodes: number,
   seed = 1
 ) {
-  const env = buildEnv(lakeFromRows(rows, slippery));
+  const env = buildEnv(lakeFromRows(rows, slippery ? GYM_SLIP : 0));
   const agent = createAgent(env, variant);
   const rand = mulberry32(seed);
   const best = successChance(env);
@@ -44,7 +45,7 @@ function trainUntilMastered(
 
 describe("Frozen Lake environment", () => {
   it("knows the best possible chance on Gym's slippery 4x4", () => {
-    const best = successChance(buildEnv(lakeFromRows(CLASSIC_4, true)));
+    const best = successChance(buildEnv(lakeFromRows(CLASSIC_4, GYM_SLIP)));
     expect(best).toBeGreaterThan(0.7);
     expect(best).toBeLessThan(0.8);
   });
@@ -179,7 +180,7 @@ describe("Explaining slippery ice", () => {
       let best = -1;
       for (let a = 0; a < 4; a++) {
         const ns = env.next[s][a];
-        const p = ns.reduce((sum, x) => sum + v[x], 0) / ns.length;
+        const p = ns.reduce((sum, x, i) => sum + env.odds[i] * v[x], 0);
         if (p > best + 1e-12) {
           best = p;
           policy[s] = a;
@@ -190,7 +191,7 @@ describe("Explaining slippery ice", () => {
   }
 
   it("gives each square's odds, matching the odds from the start", () => {
-    const env = buildEnv(lakeFromRows(CLASSIC_4, true));
+    const env = buildEnv(lakeFromRows(CLASSIC_4, GYM_SLIP));
     const policy = bestOdds(env);
     const odds = chanceByState(env, policy);
     expect(odds[env.start]).toBeCloseTo(successChance(env, policy), 12);
@@ -201,11 +202,23 @@ describe("Explaining slippery ice", () => {
   it("counts moves per win: the fewest on solid ice, more when slipping", () => {
     const solid = buildEnv(lakeFromRows(CLASSIC_4));
     expect(movesPerWin(solid, bestOddsShortest(solid))).toBe(6);
-    const slippery = buildEnv(lakeFromRows(CLASSIC_4, true));
+    const slippery = buildEnv(lakeFromRows(CLASSIC_4, GYM_SLIP));
     const moves = movesPerWin(slippery, bestOdds(slippery))!;
     expect(moves).toBeGreaterThan(6);
     // Every arrow left, into the wall: it never wins.
     expect(movesPerWin(solid, new Int32Array(solid.states))).toBeNull();
+  });
+
+  it("gets harder as the slip chance rises", () => {
+    const at = (slip: number) =>
+      successChance(buildEnv(lakeFromRows(CLASSIC_4, slip)));
+    expect(at(0)).toBe(1);
+    expect(at(0.2)).toBeLessThan(1);
+    expect(at(0.4)).toBeLessThan(at(0.2));
+    // Each side gets half the slip chance, and the rest goes straight.
+    expect(buildEnv(lakeFromRows(CLASSIC_4, 0.3)).odds).toEqual([
+      0.15, 0.7, 0.15,
+    ]);
   });
 
   /** On solid ice, a policy that follows a shortest route. */

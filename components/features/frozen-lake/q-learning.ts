@@ -2,7 +2,9 @@
 // github.com/nikzadkhani/Q-Learning-with-Frozen-Lake (q.py, 2021).
 //
 // Gym semantics: actions 0 left, 1 down, 2 right, 3 up. On slippery ice the
-// agent moves in the intended direction or either perpendicular one, 1/3 each.
+// agent slides to one side or the other with the lake's slip chance, split
+// evenly between the two, and otherwise goes the way it meant. Gym's classic
+// lake slips two thirds of the time.
 // An episode ends in a hole, at the goal, or at the time limit. The only
 // reward is 1 for reaching the goal.
 
@@ -15,8 +17,12 @@ export const ACTIONS = ["left", "down", "right", "up"] as const;
 export interface Lake {
   size: number;
   cells: Cell[];
-  slippery: boolean;
+  /** Chance a move slides sideways instead, from 0 (solid) up to 1. */
+  slip: number;
 }
+
+/** How often Gym's classic slippery lake slides a move sideways. */
+export const GYM_SLIP = 2 / 3;
 
 export interface Env {
   size: number;
@@ -25,10 +31,27 @@ export interface Env {
   start: number;
   goal: number;
   terminal: Uint8Array;
-  /** next[s][a] lists equally likely next states. */
+  /**
+   * next[s][a] lists where a move can end up: just the square aimed for on
+   * solid ice, or slide one way, go straight, slide the other way.
+   */
   next: number[][][];
+  /** The chance of each entry in a next[s][a] list. */
+  odds: number[];
   limit: number;
-  slippery: boolean;
+  slip: number;
+}
+
+/** Pick one entry of a next[s][a] list, weighted by env.odds. */
+export function pickOutcome(env: Env, rand: Rand): number {
+  const { odds } = env;
+  if (odds.length === 1) return 0;
+  let x = rand();
+  for (let i = 0; i < odds.length - 1; i++) {
+    if (x < odds[i]) return i;
+    x -= odds[i];
+  }
+  return odds.length - 1;
 }
 
 export interface Hyperparams {
@@ -73,11 +96,11 @@ export function mulberry32(seed: number): Rand {
   };
 }
 
-export function lakeFromRows(rows: string[], slippery = false): Lake {
+export function lakeFromRows(rows: string[], slip = 0): Lake {
   return {
     size: rows.length,
     cells: rows.join("").split("") as Cell[],
-    slippery,
+    slip,
   };
 }
 
@@ -94,15 +117,16 @@ export const CLASSIC_8 = [
   "FFFHFFFG",
 ];
 
-export function emptyLake(size: number, slippery = false): Lake {
+export function emptyLake(size: number, slip = 0): Lake {
   const cells: Cell[] = Array(size * size).fill("F");
   cells[0] = "S";
   cells[size * size - 1] = "G";
-  return { size, cells, slippery };
+  return { size, cells, slip };
 }
 
 export function buildEnv(lake: Lake): Env {
-  const { size, cells, slippery } = lake;
+  const { size, cells, slip } = lake;
+  const slippery = slip > 0;
   const states = size * size;
   const terminal = new Uint8Array(states);
   for (let s = 0; s < states; s++) {
@@ -137,8 +161,9 @@ export function buildEnv(lake: Lake): Env {
     goal: cells.indexOf("G"),
     terminal,
     next,
+    odds: slippery ? [slip / 2, 1 - slip, slip / 2] : [1],
     limit: states <= 16 ? 100 : 200,
-    slippery,
+    slip,
   };
 }
 
@@ -179,16 +204,16 @@ export function randomLake(
   size: number,
   density: number,
   rand: Rand,
-  slippery = false
+  slip = 0
 ): Lake {
   for (let tries = 0; tries < 1000; tries++) {
-    const lake = emptyLake(size, slippery);
+    const lake = emptyLake(size, slip);
     for (let s = 1; s < size * size - 1; s++) {
       if (rand() < density) lake.cells[s] = "H";
     }
     if (goalReachable(lake)) return lake;
   }
-  return emptyLake(size, slippery);
+  return emptyLake(size, slip);
 }
 
 /** Greedy action for each state, ties to the first action like np.argmax. */
@@ -208,7 +233,7 @@ export function greedyPolicy(q: Float64Array, states: number): Int32Array {
  * could do.
  */
 export function chanceByState(env: Env, policy?: Int32Array): Float64Array {
-  const { states, next, terminal, goal, limit } = env;
+  const { states, next, odds, terminal, goal, limit } = env;
   let v = new Float64Array(states);
   v[goal] = 1;
   for (let t = 0; t < limit; t++) {
@@ -219,8 +244,8 @@ export function chanceByState(env: Env, policy?: Int32Array): Float64Array {
       const value = (a: number) => {
         const ns = next[s][a];
         let sum = 0;
-        for (const x of ns) sum += v[x];
-        return sum / ns.length;
+        for (let i = 0; i < ns.length; i++) sum += odds[i] * v[ns[i]];
+        return sum;
       };
       if (policy) w[s] = value(policy[s]);
       else w[s] = Math.max(value(0), value(1), value(2), value(3));
@@ -240,7 +265,7 @@ export function successChance(env: Env, policy?: Int32Array): number {
  * the goal within the time limit, or null if it never does.
  */
 export function movesPerWin(env: Env, policy: Int32Array): number | null {
-  const { states, next, terminal, goal, start, limit } = env;
+  const { states, next, odds, terminal, goal, start, limit } = env;
   let p = new Float64Array(states);
   p[start] = 1;
   let wins = 0;
@@ -250,7 +275,7 @@ export function movesPerWin(env: Env, policy: Int32Array): number | null {
     for (let s = 0; s < states; s++) {
       if (!p[s] || terminal[s]) continue;
       const ns = next[s][policy[s]];
-      for (const x of ns) q[x] += p[s] / ns.length;
+      for (let i = 0; i < ns.length; i++) q[ns[i]] += p[s] * odds[i];
     }
     wins += q[goal];
     moves += t * q[goal];
@@ -359,8 +384,7 @@ export function step(env: Env, agent: Agent, rand: Rand): boolean {
   const s = agent.state;
   const a = chooseAction(agent, s, rand);
   const options = env.next[s][a];
-  const s2 =
-    options.length === 1 ? options[0] : options[Math.floor(rand() * 3)];
+  const s2 = options[pickOutcome(env, rand)];
   const reward = s2 === env.goal ? 1 : 0;
   let future = 0;
   if (!env.terminal[s2]) {
