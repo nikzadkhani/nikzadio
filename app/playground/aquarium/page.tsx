@@ -17,8 +17,8 @@ export default function AquariumPage() {
       lede={
         <p>
           A 3D fish tank built from spheres, cones and a matrix stack. Pick a
-          reef, a kelp forest or a deep sea, then tap the water to feed the
-          fish.
+          reef, a kelp forest or a deep sea, drag to turn the tank, and tap the
+          water to feed the fish.
         </p>
       }
       notes={
@@ -32,8 +32,8 @@ export default function AquariumPage() {
           </p>
           <p>
             Each species has its own shape and its own way of moving, listed
-            under the tank. Press Original to draw every animal as the same
-            plain fish in a bare tank.
+            under the tank. Pick Original to draw every animal as the same plain
+            fish in a bare tank.
           </p>
         </HowItWorks>
       }

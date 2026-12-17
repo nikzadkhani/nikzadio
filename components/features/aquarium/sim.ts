@@ -431,6 +431,10 @@ export interface Shark extends Body {
   fullUntil: number;
   hungry: boolean;
   hunting: boolean;
+  /** id of the fish it is chasing, or -1 */
+  targetId: number;
+  /** sim time (s) when the current chase began */
+  huntStart: number;
 }
 
 export interface Food {
@@ -480,8 +484,11 @@ const FOOD_FALL = 0.0035;
 const FOOD_SAND_TICKS = 900; // 15 s on the sand
 const EAT_RADIUS = 0.09;
 const BITE_RADIUS = 0.3;
-const HUNT_AFTER = 20; // s before the first hunt: let people watch the fish first
-const REST_AFTER_CATCH = 25; // s: a calm tank, with a hunt now and then
+const HUNT_AFTER = 6; // s before the first hunt
+const REST_AFTER_CATCH = 14; // s of slow cruising after a catch
+const REST_AFTER_MISS = 4; // s before it tries again after a fish gets away
+const STALK = 1.2; // s of slow, steady approach before the chase
+const GIVE_UP = 9; // s of chasing before it lets the fish go
 const SPAWN_CHANCE = 1 / 240; // per tick while below the target
 
 export function mulberry32(seed: number): () => number {
@@ -589,6 +596,8 @@ function addShark(w: World, species: SharkSpecies): Shark {
     fullUntil: HUNT_AFTER,
     hungry: false,
     hunting: false,
+    targetId: -1,
+    huntStart: 0,
   };
   w.sharks.push(s);
   return s;
@@ -885,18 +894,21 @@ export function step(w: World): void {
       }
     }
 
-    // the 2021 Gaussian push away from a shark, stronger while it hunts
+    // the 2021 Gaussian push away from a shark, stronger while it hunts,
+    // and strongest for the fish it is after
     let scared = 0;
     for (const s of hunters) {
       const dx = f.x - s.x,
         dy = f.y - s.y,
         dz = f.z - s.z;
-      const g = Math.exp(-(dx * dx + dy * dy + dz * dz) * (s.hungry ? 3 : 1.5));
-      const k = s.hungry ? 0.004 : 0.0012;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      const chased = s.hunting && s.targetId === f.id;
+      const g = Math.exp(-d2 * (chased ? 0.8 : s.hunting ? 2 : 1.5));
+      const k = chased ? 0.009 : s.hunting ? 0.004 : 0.0012;
       f.dx += dx * g * k;
       f.dy += dy * g * k;
       f.dz += dz * g * k;
-      if (s.hungry) scared = Math.max(scared, g);
+      if (s.hunting) scared = Math.max(scared, chased ? g * 2 : g);
     }
 
     // soft glass: steer back in near the walls
@@ -908,7 +920,7 @@ export function step(w: World): void {
       if (f[k] < -lim) f[dk] += 0.0004;
     }
     const sp2 = Math.hypot(f.dx, f.dy, f.dz);
-    const cap = v * 1.4 + scared * 0.003;
+    const cap = v * 1.4 + scared * 0.0035;
     if (sp2 > cap) {
       f.dx *= cap / sp2;
       f.dy *= cap / sp2;
@@ -942,28 +954,57 @@ export function step(w: World): void {
     s.wy = (s.wy + r() * 0.01) * 0.98;
     s.hungry = spec.hunts && w.sharkOn && !w.calm && w.t > s.fullUntil;
     let prey: Fish | null = null;
-    let pd = 3;
     if (s.hungry) {
-      for (const f of w.fish) {
-        if (!SPECIES[f.species].prey) continue;
-        const d = Math.hypot(f.x - s.x, f.y - s.y, f.z - s.z);
-        if (d < pd) {
-          pd = d;
-          prey = f;
+      prey = w.fish.find((f) => f.id === s.targetId && !f.dead) ?? null;
+      if (!prey) {
+        // pick the nearest fish it eats and stay on it
+        let best = Infinity;
+        for (const f of w.fish) {
+          if (f.dead || !SPECIES[f.species].prey) continue;
+          const d = Math.hypot(f.x - s.x, f.y - s.y, f.z - s.z);
+          if (d < best) {
+            best = d;
+            prey = f;
+          }
+        }
+        if (prey) {
+          s.targetId = prey.id;
+          s.huntStart = w.t;
         }
       }
+      if (prey && w.t - s.huntStart > GIVE_UP) {
+        prey = null;
+        s.fullUntil = w.t + REST_AFTER_MISS;
+      }
     }
+    if (!prey) s.targetId = -1;
     s.hunting = prey !== null;
+    let cruise = 0.0045;
     if (prey) {
-      const k = 0.1,
-        v = pd < 1 ? 0.028 : 0.016; // lunge when close
-      s.dx += (((prey.x - s.x) / pd) * v - s.dx) * k;
-      s.dy += (((prey.y - s.y) / pd) * v - s.dy) * k;
-      s.dz += (((prey.z - s.z) / pd) * v - s.dz) * k;
-      s.turn = 0.22;
+      // aim a little ahead of where the fish is going
+      const lead = 12;
+      const tx = prey.x + prey.dx * lead - s.x,
+        ty = prey.y + prey.dy * lead - s.y,
+        tz = prey.z + prey.dz * lead - s.z;
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      const pd = Math.hypot(prey.x - s.x, prey.y - s.y, prey.z - s.z);
+      // slow, steady stalk, then the chase, then a lunge when close
+      const stalking = w.t - s.huntStart < STALK;
+      let v = stalking ? 0.009 : pd < 0.9 ? 0.024 : 0.017;
+      // ease off while turning hard, so it closes in rather than circling
+      const [nx, ny, nz] = noseOf(s);
+      const align = (nx * tx + ny * ty + nz * tz) / tl;
+      v *= 0.3 + 0.7 * Math.max(0, align);
+      cruise = v;
+      const k = 0.1;
+      s.dx += ((tx / tl) * v - s.dx) * k;
+      s.dy += ((ty / tl) * v - s.dy) * k;
+      s.dz += ((tz / tl) * v - s.dz) * k;
+      s.turn = pd < 0.9 ? 0.35 : 0.2;
       if (pd < BITE_RADIUS) {
         prey.dead = true;
         s.fullUntil = w.t + REST_AFTER_CATCH;
+        s.targetId = -1;
         w.stats.caught++;
       }
     } else {
@@ -983,7 +1024,11 @@ export function step(w: World): void {
       if (o < -m) s[dk] += (-m - o) * 0.004;
     }
     const sp = Math.hypot(s.dx, s.dy, s.dz);
-    const cap = prey ? 0.028 : s.species === "leopard" ? 0.004 : 0.0045;
+    const cap = prey
+      ? Math.max(cruise, 0.003)
+      : s.species === "leopard"
+        ? 0.004
+        : 0.0045;
     if (sp > cap) {
       s.dx *= cap / sp;
       s.dy *= cap / sp;

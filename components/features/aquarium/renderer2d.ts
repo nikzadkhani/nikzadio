@@ -111,6 +111,7 @@ export function createRenderer2D(
   let width = 1,
     height = 1;
   let drawCalls = 0;
+  let lastYaw = 0;
   let watchedMatrix: Mat4 | null = null;
   let watchedId = -1;
   let regionLo = 0,
@@ -610,7 +611,8 @@ export function createRenderer2D(
     render(world, v: RenderView) {
       drawCalls = 0;
       watchedId = v.highlight;
-      computeCamera(world, width / height, v.yaw, cam);
+      lastYaw = v.yaw;
+      computeCamera(world, width / height, v.yaw, cam, v.pitch);
       const splitPx = Math.round(Math.min(1, Math.max(0, v.split)) * width);
       const single = v.left === v.right || splitPx <= 0 || splitPx >= width;
       const pass = (lk: Look, x0: number, x1: number) => {
@@ -631,7 +633,7 @@ export function createRenderer2D(
       }
     },
     pick(px, py) {
-      return pickPlane(cam.viewProj, cam.tmp, width, height, px, py);
+      return pickPlane(cam.viewProj, cam.tmp, width, height, px, py, lastYaw);
     },
     dispose() {
       meshes.clear();

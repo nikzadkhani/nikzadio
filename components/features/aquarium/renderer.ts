@@ -33,8 +33,10 @@ export interface RenderView {
   /** where the divider sits, 0..1 of the canvas width */
   split: number;
   time: number;
-  /** degrees of camera yaw from pointer parallax */
+  /** degrees the camera has turned around the tank */
   yaw: number;
+  /** degrees the camera looks down into the tank (default 7) */
+  pitch?: number;
   /** id of a fish to light up, or -1 */
   highlight: number;
 }
@@ -42,8 +44,9 @@ export interface RenderView {
 export interface Renderer {
   resize(width: number, height: number): void;
   render(world: World, view: RenderView): void;
-  /** world point on the plane z = 0 under a canvas pixel, or null */
-  pick(px: number, py: number): [number, number] | null;
+  /** world point under a canvas pixel, on the upright plane through the
+   * tank's centre that faces the camera, or null */
+  pick(px: number, py: number): [number, number, number] | null;
   /** the model matrix the watched fish was last drawn with */
   watchedMatrix: Mat4 | null;
   /** draw calls in the last frame */
@@ -242,15 +245,16 @@ export function computeCamera(
   world: World,
   aspect: number,
   yaw: number,
-  o: CameraOut
+  o: CameraOut,
+  pitch = 7
 ): void {
   const b = world.box;
   const half = Math.tan((FOV * Math.PI) / 360);
   const need = aspect < 1.25 ? (b.x + 0.35) / aspect : b.y + 0.55;
   const camZ = Math.max(6, need / half + b.z);
-  // view = T(0, -0.15, -camZ) · Rx(7°) · Ry(yaw): the camera looks a little down into the tank
+  // view = T(0, -0.15, -camZ) · Rx(pitch) · Ry(yaw): the camera looks down into the tank
   translation(0, -0.15, -camZ, o.view);
-  multiply(o.view, rotation(7, 1, 0, 0, o.tmp), o.view);
+  multiply(o.view, rotation(pitch, 1, 0, 0, o.tmp), o.view);
   multiply(o.view, rotation(yaw, 0, 1, 0, o.tmp), o.view);
   perspective(FOV, aspect, 0.1, 40, o.proj);
   multiply(o.proj, o.view, o.viewProj);
@@ -269,18 +273,27 @@ export function pickPlane(
   width: number,
   height: number,
   px: number,
-  py: number
-): [number, number] | null {
+  py: number,
+  yaw = 0
+): [number, number, number] | null {
   const inv = invert(viewProj, tmp);
   if (!inv) return null;
   const nx = (px / width) * 2 - 1,
     ny = 1 - (py / height) * 2;
   const a = transformPoint(inv, nx, ny, -1),
     b = transformPoint(inv, nx, ny, 1);
-  const dz = b[2] - a[2];
-  if (Math.abs(dz) < 1e-6) return null;
-  const s = -a[2] / dz;
-  return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+  // the plane's normal points from the tank toward the camera
+  const r = (yaw * Math.PI) / 180;
+  const qx = -Math.sin(r),
+    qz = Math.cos(r);
+  const den = (b[0] - a[0]) * qx + (b[2] - a[2]) * qz;
+  if (Math.abs(den) < 1e-6) return null;
+  const s = -(a[0] * qx + a[2] * qz) / den;
+  return [
+    a[0] + (b[0] - a[0]) * s,
+    a[1] + (b[1] - a[1]) * s,
+    a[2] + (b[2] - a[2]) * s,
+  ];
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
@@ -765,8 +778,15 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
     }
   };
 
-  const setCamera = (world: World, yaw: number) =>
-    computeCamera(world, aspect, yaw, { view, proj, viewProj, eye, tmp });
+  let lastYaw = 0;
+  const setCamera = (world: World, yaw: number, pitch?: number) =>
+    computeCamera(
+      world,
+      aspect,
+      yaw,
+      { view, proj, viewProj, eye, tmp },
+      pitch
+    );
 
   return {
     get watchedMatrix() {
@@ -786,7 +806,8 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
       if (gl.isContextLost()) return;
       drawCalls = 0;
       watchedId = v.highlight;
-      setCamera(world, v.yaw);
+      lastYaw = v.yaw;
+      setCamera(world, v.yaw, v.pitch);
       gl.viewport(0, 0, width, height);
       const splitPx = Math.round(Math.min(1, Math.max(0, v.split)) * width);
       const single = v.left === v.right || splitPx <= 0 || splitPx >= width;
@@ -816,7 +837,7 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
       void currentLook;
     },
     pick(px, py) {
-      return pickPlane(viewProj, tmp, width, height, px, py);
+      return pickPlane(viewProj, tmp, width, height, px, py, lastYaw);
     },
     dispose() {
       for (const b of allBuffers) gl.deleteBuffer(b);

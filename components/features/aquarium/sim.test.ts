@@ -93,11 +93,42 @@ describe("tank rules", () => {
     expect(w.fish.every(finite) && w.sharks.every(finite)).toBe(true);
   });
 
-  it("nobody is caught in the first 20 seconds, so a visitor sees the fish first", () => {
+  it("the fish get a few seconds before the first hunt", () => {
     for (const seed of [1, 2, 3, 11, 2021]) {
       const w = createWorld({ seed });
-      run(w, 60 * 20);
+      run(w, 60 * 6);
       expect(w.stats.caught).toBe(0);
+    }
+  });
+
+  it("the shark starts a chase within a few seconds and catches something soon after", () => {
+    for (const seed of [1, 2, 3, 7, 42]) {
+      const w = createWorld({ seed });
+      let firstHunt = -1;
+      for (let i = 0; i < 60 * 20 && w.stats.caught === 0; i++) {
+        step(w);
+        if (firstHunt < 0 && w.sharks[0].hunting) firstHunt = w.t;
+      }
+      expect(firstHunt).toBeGreaterThan(0);
+      expect(firstHunt).toBeLessThan(8);
+      expect(w.stats.caught).toBeGreaterThan(0);
+    }
+  });
+
+  it("gives up on a fish that keeps escaping rather than circling it forever", () => {
+    for (const seed of [1, 2, 3, 7, 42]) {
+      const w = createWorld({ seed });
+      let chase = 0,
+        longest = 0;
+      for (let i = 0; i < 60 * 120; i++) {
+        const before = w.sharks[0].targetId;
+        step(w);
+        const s = w.sharks[0];
+        chase = s.hunting && s.targetId === before ? chase + 1 / 60 : 0;
+        longest = Math.max(longest, chase);
+      }
+      expect(longest).toBeLessThan(9.5);
+      expect(w.stats.caught).toBeGreaterThanOrEqual(3);
     }
   });
 
