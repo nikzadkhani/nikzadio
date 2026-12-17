@@ -4,12 +4,15 @@ import * as tf from "@tensorflow/tfjs-core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import {
-  DockButton,
-  Segmented,
+  ActionButton,
+  Choice,
+  ControlGroup,
+  ControlRow,
+  IconButton,
+  PlayCard,
+  Readouts,
+  actionButtonClass,
   motion,
-  Stage,
-  StatChip,
-  dockButtonClass,
 } from "@/features/playground";
 import { SIZES, STYLE_SIZE, fitSize, stylize } from "./core";
 import { initBackend, loadNets, netsProgress } from "./engine";
@@ -604,21 +607,224 @@ export function StyleBooth() {
             : `Painting in ${styleName}…`;
 
   const uploadClass = cn(
-    dockButtonClass(),
-    "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-stone-900 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 dark:focus-within:outline-stone-100"
+    actionButtonClass({ variant: "secondary" }),
+    "flex-1 cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal-700 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 dark:focus-within:outline-teal-400"
+  );
+
+  const holdHandlers = {
+    onPointerDown: () => setComparing(true),
+    onPointerUp: () => setComparing(false),
+    onPointerLeave: () => setComparing(false),
+    onPointerCancel: () => setComparing(false),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        setComparing(true);
+      }
+    },
+    onKeyUp: () => setComparing(false),
+    onBlur: () => setComparing(false),
+  };
+
+  const controls = (
+    <>
+      <ControlGroup title="Photo">
+        {camera ? (
+          <ControlRow>
+            <ActionButton variant="primary" className="flex-1" onClick={snap}>
+              Snap
+            </ActionButton>
+            <ActionButton onClick={stopCamera}>Cancel</ActionButton>
+          </ControlRow>
+        ) : (
+          <>
+            <ActionButton
+              variant={photo ? "secondary" : "primary"}
+              block
+              onClick={loadSample}
+              disabled={working}
+            >
+              Try it on me
+            </ActionButton>
+            <ControlRow className="flex-nowrap">
+              <label className={uploadClass}>
+                {icon.upload}
+                Upload
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  disabled={working}
+                  onChange={(e) => {
+                    onPhotoFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <IconButton
+                label="Take a photo"
+                onClick={openCamera}
+                disabled={working}
+              >
+                {icon.camera}
+              </IconButton>
+            </ControlRow>
+          </>
+        )}
+        <p className="text-xs leading-snug text-stone-500 dark:text-stone-400">
+          {cameraError ??
+            "JPEG, PNG and WebP photos of any size work, and HEIC works in Safari. Big photos are scaled down to fit."}
+        </p>
+      </ControlGroup>
+
+      <Choice
+        label="Mode"
+        value={mode}
+        onChange={now(setMode)}
+        options={[
+          { value: "style", label: "Style", disabled: working },
+          { value: "colors", label: "Colors", disabled: working },
+        ]}
+      />
+
+      {mode === "style" ? (
+        <>
+          <ControlGroup title="Style">
+            <div className="grid grid-cols-5 gap-1.5 lg:grid-cols-3">
+              {PRESETS.map((p) => (
+                <StyleTile
+                  key={p.id}
+                  name={p.name}
+                  src={p.src}
+                  selected={styleId === p.id}
+                  disabled={working}
+                  onClick={() => now(setStyleId)(p.id)}
+                />
+              ))}
+              <label
+                className={cn(
+                  motion,
+                  "relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-md border border-dashed text-center text-[11px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal-700 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 dark:focus-within:outline-teal-400",
+                  styleId === "custom"
+                    ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
+                    : "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
+                )}
+              >
+                {customStyle ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={customStyle.url}
+                    alt=""
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="px-1 leading-tight text-stone-500 dark:text-stone-400">
+                    Yours
+                  </span>
+                )}
+                {customStyle && (
+                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-white">
+                    Yours
+                  </span>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  aria-label="Use any picture as the style"
+                  disabled={working}
+                  onChange={(e) => {
+                    onStyleFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+          </ControlGroup>
+          <Slider
+            label="Strength"
+            min={20}
+            max={100}
+            step={5}
+            value={strength}
+            onChange={setStrength}
+            format={(v) => `${v}%`}
+          />
+          <Choice
+            label="Quality"
+            value={quality}
+            onChange={now(setQuality)}
+            options={[
+              { value: "fast", label: "Fast", disabled: working },
+              { value: "sharp", label: "Sharp", disabled: working },
+            ]}
+          />
+        </>
+      ) : (
+        <Slider
+          label="Colors"
+          min={COLOR_RANGE.min}
+          max={COLOR_RANGE.max}
+          step={1}
+          value={colors}
+          onChange={setColors}
+          format={(v) => `${v}`}
+        />
+      )}
+
+      <ControlGroup title="Your picture">
+        <ControlRow className="flex-nowrap">
+          <ActionButton
+            className="flex-1"
+            icon={icon.download}
+            onClick={download}
+            disabled={!showing || working}
+          >
+            Download
+          </ActionButton>
+          <IconButton
+            label="Hold to see original"
+            pressed={comparing}
+            disabled={!showing || working}
+            className="select-none"
+            {...holdHandlers}
+          >
+            {icon.compare}
+          </IconButton>
+          {canShare && (
+            <IconButton
+              label="Share"
+              onClick={share}
+              disabled={!showing || working}
+            >
+              {icon.share}
+            </IconButton>
+          )}
+        </ControlRow>
+        {/* Readouts hold their place while a picture is on its way, so
+            nothing below them moves. */}
+        {photo && (
+          <div
+            className={cn(
+              motion,
+              "flex flex-col gap-2",
+              (working || !showing) && "opacity-50"
+            )}
+          >
+            <BoothReadouts
+              mode={mode}
+              result={result?.mode === mode ? result : null}
+            />
+          </div>
+        )}
+      </ControlGroup>
+    </>
   );
 
   return (
-    <div
-      data-name="style-booth"
-      aria-busy={working}
-      className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-8"
-    >
-      {/* The picture: first on phones, the right-hand column on wide screens. */}
-      <Stage
-        label="Style booth"
-        className="lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1"
-      >
+    <div data-name="style-booth" aria-busy={working}>
+      <PlayCard label="Style booth" controls={controls}>
         {/* Sized to the photo as soon as it opens, so nothing moves when the
             picture lands. */}
         <div
@@ -701,216 +907,56 @@ export function StyleBooth() {
             ) : null}
           </div>
         )}
-      </Stage>
-
-      {/* Controls and readouts: under the picture on phones, left on wide screens. */}
-      <div className="space-y-6 lg:col-start-1 lg:row-start-1">
-        <Field title="Photo">
-          <div className="flex flex-wrap gap-2">
-            {camera ? (
-              <>
-                <DockButton variant="primary" onClick={snap}>
-                  Snap
-                </DockButton>
-                <DockButton onClick={stopCamera}>Cancel</DockButton>
-              </>
-            ) : (
-              <>
-                <DockButton
-                  variant={photo ? "default" : "primary"}
-                  onClick={loadSample}
-                  disabled={working}
-                >
-                  Try it on me
-                </DockButton>
-                <DockButton onClick={openCamera} disabled={working}>
-                  Take a photo
-                </DockButton>
-                <label className={uploadClass}>
-                  Upload
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    disabled={working}
-                    onChange={(e) => {
-                      onPhotoFile(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-              </>
-            )}
-          </div>
-          {cameraError ? (
-            <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
-              {cameraError}
-            </p>
-          ) : (
-            !camera && (
-              <p className="mt-2 text-xs leading-snug text-stone-500 dark:text-stone-400">
-                JPEG, PNG and WebP photos of any size work, and HEIC works in
-                Safari. Big photos are scaled down to fit.
-              </p>
-            )
-          )}
-        </Field>
-
-        <Segmented
-          label="Mode"
-          value={mode}
-          onChange={now(setMode)}
-          options={[
-            { value: "style", label: "Style", disabled: working },
-            { value: "colors", label: "Colors", disabled: working },
-          ]}
-          className="max-w-xs"
-        />
-
-        {mode === "style" ? (
-          <>
-            <Field title="Style">
-              <div className="grid grid-cols-5 gap-2">
-                {PRESETS.map((p) => (
-                  <StyleTile
-                    key={p.id}
-                    name={p.name}
-                    src={p.src}
-                    selected={styleId === p.id}
-                    disabled={working}
-                    onClick={() => now(setStyleId)(p.id)}
-                  />
-                ))}
-                <label
-                  className={cn(
-                    "group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed text-center text-[11px] transition-[border-color,box-shadow,opacity] duration-150 focus-within:ring-2 focus-within:ring-stone-900 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 dark:focus-within:ring-stone-100",
-                    styleId === "custom"
-                      ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
-                      : "border-stone-300 hover:border-stone-500 dark:border-stone-700 dark:hover:border-stone-500"
-                  )}
-                >
-                  {customStyle ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={customStyle.url}
-                      alt=""
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span className="px-1 leading-tight text-stone-500 dark:text-stone-400">
-                      Yours
-                    </span>
-                  )}
-                  {customStyle && (
-                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-white">
-                      Yours
-                    </span>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    aria-label="Use any picture as the style"
-                    disabled={working}
-                    onChange={(e) => {
-                      onStyleFile(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-              </div>
-            </Field>
-            <Slider
-              label="Strength"
-              min={20}
-              max={100}
-              step={5}
-              value={strength}
-              onChange={setStrength}
-              format={(v) => `${v}%`}
-            />
-            <Segmented
-              label="Quality"
-              value={quality}
-              onChange={now(setQuality)}
-              options={[
-                { value: "fast", label: "Fast", disabled: working },
-                { value: "sharp", label: "Sharp", disabled: working },
-              ]}
-              className="max-w-xs"
-            />
-          </>
-        ) : (
-          <Slider
-            label="Colors"
-            min={COLOR_RANGE.min}
-            max={COLOR_RANGE.max}
-            step={1}
-            value={colors}
-            onChange={setColors}
-            format={(v) => `${v}`}
-          />
-        )}
-
-        {/* Readouts, kept off the picture. They hold their place while a
-            picture is on its way, so the buttons below don't move. */}
-        {photo && (
-          <div
-            className={cn(
-              motion,
-              "space-y-3 border-t border-stone-200 pt-4 dark:border-stone-800",
-              (working || !showing) && "opacity-50"
-            )}
-          >
-            <Readout
-              mode={mode}
-              result={result?.mode === mode ? result : null}
-            />
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={!showing || working}
-            className={cn(
-              dockButtonClass({ pressed: comparing }),
-              "select-none"
-            )}
-            onPointerDown={() => setComparing(true)}
-            onPointerUp={() => setComparing(false)}
-            onPointerLeave={() => setComparing(false)}
-            onPointerCancel={() => setComparing(false)}
-            onContextMenu={(e) => e.preventDefault()}
-            onKeyDown={(e) => {
-              if (e.key === " " || e.key === "Enter") {
-                e.preventDefault();
-                setComparing(true);
-              }
-            }}
-            onKeyUp={() => setComparing(false)}
-            onBlur={() => setComparing(false)}
-            aria-pressed={comparing}
-          >
-            {comparing ? "Showing original" : "Hold to see original"}
-          </button>
-          <DockButton
-            variant="primary"
-            onClick={download}
-            disabled={!showing || working}
-          >
-            Download
-          </DockButton>
-          {canShare && (
-            <DockButton onClick={share} disabled={!showing || working}>
-              Share
-            </DockButton>
-          )}
-        </div>
-      </div>
+      </PlayCard>
     </div>
   );
 }
+
+const svg = {
+  viewBox: "0 0 16 16",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.5,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+};
+
+const icon = {
+  upload: (
+    <svg {...svg}>
+      <path d="M8 10.5V2.5M5 5.5l3-3 3 3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2" />
+    </svg>
+  ),
+  download: (
+    <svg {...svg}>
+      <path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2" />
+    </svg>
+  ),
+  camera: (
+    <svg {...svg}>
+      <path d="M2 5.5a1 1 0 0 1 1-1h2l1-1.5h4l1 1.5h2a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
+      <circle cx="8" cy="8.5" r="2.25" />
+    </svg>
+  ),
+  compare: (
+    <svg {...svg}>
+      <rect x="2" y="3" width="12" height="10" rx="1" />
+      <path d="M8 3v10" />
+      <path
+        d="M8 3h5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8z"
+        fill="currentColor"
+        stroke="none"
+        opacity=".35"
+      />
+    </svg>
+  ),
+  share: (
+    <svg {...svg}>
+      <path d="M8 9.5V2.5M5.5 5 8 2.5 10.5 5M4.5 7.5h-1a1 1 0 0 0-1 1V13a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8.5a1 1 0 0 0-1-1h-1" />
+    </svg>
+  ),
+};
 
 /** A thin bar and a few words for the wait under way. */
 function Progress({ status, label }: { status: Status; label: string }) {
@@ -963,7 +1009,13 @@ function Progress({ status, label }: { status: Status; label: string }) {
   );
 }
 
-function Readout({ mode, result }: { mode: Mode; result: Result | null }) {
+function BoothReadouts({
+  mode,
+  result,
+}: {
+  mode: Mode;
+  result: Result | null;
+}) {
   // Before the first picture the labels show with dashes, so the space is
   // already there when the numbers arrive.
   const dash = "–";
@@ -973,10 +1025,12 @@ function Readout({ mode, result }: { mode: Mode; result: Result | null }) {
   const size = result ? `${result.width} × ${result.height}` : dash;
   if (mode === "style") {
     return (
-      <div className="flex flex-wrap gap-x-5 gap-y-1">
-        <StatChip tone="good" label="Painted in" value={seconds} />
-        <StatChip label="Size" value={size} />
-      </div>
+      <Readouts
+        items={[
+          { label: "Painted in", value: seconds, tone: "good" },
+          { label: "Size", value: size },
+        ]}
+      />
     );
   }
   const palette = result?.palette ?? [];
@@ -984,15 +1038,17 @@ function Readout({ mode, result }: { mode: Mode; result: Result | null }) {
   const total = counts.reduce((a, b) => a + b, 0) || 1;
   return (
     <>
-      <div className="flex flex-wrap gap-x-5 gap-y-1">
-        <StatChip tone="good" label="Redrawn in" value={seconds} />
-        <StatChip label="Colors" value={result ? palette.length : dash} />
-        <StatChip
-          label="Bits per pixel"
-          value={result ? bitsPerPixel(palette.length) : dash}
-        />
-        <StatChip label="Size" value={size} />
-      </div>
+      <Readouts
+        items={[
+          { label: "Redrawn in", value: seconds, tone: "good" },
+          { label: "Colors", value: result ? palette.length : dash },
+          {
+            label: "Bits per pixel",
+            value: result ? bitsPerPixel(palette.length) : dash,
+          },
+          { label: "Size", value: size },
+        ]}
+      />
       <ul
         aria-label="Palette"
         className="flex h-6 w-full overflow-hidden rounded-md border border-stone-200 dark:border-stone-800"
@@ -1015,23 +1071,6 @@ function Readout({ mode, result }: { mode: Mode; result: Result | null }) {
   );
 }
 
-function Field({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <h2 className="mb-2 text-xs font-medium text-stone-500 dark:text-stone-400">
-        {title}
-      </h2>
-      {children}
-    </div>
-  );
-}
-
 function Slider({
   label,
   min,
@@ -1051,9 +1090,9 @@ function Slider({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 flex items-baseline justify-between text-xs font-medium text-stone-500 dark:text-stone-400">
+      <span className="mb-1.5 flex items-baseline justify-between text-xs font-medium text-stone-500 dark:text-stone-400">
         <span>{label}</span>
-        <span className="font-mono text-stone-900 tabular-nums dark:text-stone-100">
+        <span className="font-mono text-[13px] text-stone-900 tabular-nums dark:text-stone-100">
           {format(value)}
         </span>
       </span>
@@ -1064,7 +1103,7 @@ function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(+e.target.value)}
-        className="w-full accent-teal-700 dark:accent-teal-400"
+        className="w-full accent-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 dark:accent-stone-100 dark:focus-visible:outline-teal-400"
       />
     </label>
   );
@@ -1091,7 +1130,8 @@ function StyleTile({
       aria-pressed={selected}
       aria-label={name}
       className={cn(
-        "relative aspect-square overflow-hidden rounded-lg border text-[11px] transition-[border-color,box-shadow,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-40",
+        motion,
+        "relative aspect-square overflow-hidden rounded-md border text-[11px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40 dark:focus-visible:outline-teal-400",
         selected
           ? "border-stone-900 ring-2 ring-stone-900 dark:border-stone-100 dark:ring-stone-100"
           : "border-stone-200 hover:border-stone-500 dark:border-stone-800 dark:hover:border-stone-500"
