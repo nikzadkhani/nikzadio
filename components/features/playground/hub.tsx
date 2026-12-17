@@ -36,7 +36,10 @@ export function PlaygroundSection({
 }) {
   return (
     <section data-name="playground-section">
-      <SectionHeading>Playground</SectionHeading>
+      <SectionHeading variant="title">Playground</SectionHeading>
+      <p className="mb-8 max-w-xl text-lg leading-relaxed text-stone-600 dark:text-stone-300">
+        Some small things I made for fun. Click one to play with it.
+      </p>
 
       {experiments.length > 0 ? (
         <motion.ul

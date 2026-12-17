@@ -103,7 +103,7 @@ export function InteractiveSkills() {
 
   return (
     <section data-name="skills-section">
-      <SectionHeading>Skills</SectionHeading>
+      <SectionHeading variant="title">Skills</SectionHeading>
 
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-8">
         {/* Left Column: Skills List */}
