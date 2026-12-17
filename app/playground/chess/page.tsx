@@ -53,9 +53,10 @@ export default function ChessPage() {
             <InfoCard title="Controls">
               Drag a piece, or tap it and then tap a highlighted square. You can
               also type moves like e4, Nf3 or O-O. Take back undoes your last
-              move and the bot&apos;s reply. The move list shows how long each
-              move took. Sound turns the move sounds on and off. A game counts
-              toward your record when it ends in mate, a draw or a resignation.
+              move and the bot&apos;s reply. The flag under the board resigns.
+              The move list shows how long each move took, and Sound turns the
+              move sounds on and off. A game counts toward your record when it
+              ends in mate, a draw or a resignation.
             </InfoCard>
             <InfoCard title="Credits">
               Base model: Maia by McIlroy-Young, Sen, Kleinberg and Anderson

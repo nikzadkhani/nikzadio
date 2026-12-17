@@ -531,4 +531,18 @@ describe("ChessGame", () => {
     await statusIs("Your move.");
     expect(pace).toHaveBeenCalled();
   });
+
+  it("keeps the board controls on the board and the game buttons beside it", () => {
+    render(<ChessGame pace={fast} />);
+    const toolbar = screen.getByRole("toolbar", { name: "Board controls" });
+    for (const name of ["Take back", "Flip", "Hints", "Sound", "Resign"])
+      expect(toolbar.contains(screen.getByRole("button", { name }))).toBe(true);
+    const side = document.querySelector('[data-name="chess-game-buttons"]')!;
+    expect(
+      side.contains(screen.getByRole("button", { name: "New game" }))
+    ).toBe(true);
+    expect(
+      side.contains(screen.getByRole("button", { name: "Play as black" }))
+    ).toBe(true);
+  });
 });

@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import {
   Chessboard,
@@ -16,14 +17,7 @@ import {
   type PieceDropHandlerArgs,
   type SquareHandlerArgs,
 } from "react-chessboard";
-import {
-  Dock,
-  DockButton,
-  DockDivider,
-  Stage,
-  StatChip,
-  motion,
-} from "@/features/playground";
+import { DockButton, Stage, StatChip, motion } from "@/features/playground";
 import {
   BOT_TEMPERATURE,
   choicesFromLogits,
@@ -752,6 +746,50 @@ export function ChessGame({
                 </div>
               </div>
             )}
+            <div
+              role="toolbar"
+              aria-label="Board controls"
+              data-name="chess-toolbar"
+              className="mt-2 flex items-center justify-between gap-1"
+            >
+              <div className="flex items-center gap-1">
+                <ToolButton
+                  label="Take back"
+                  icon={<UndoIcon />}
+                  onClick={takeBack}
+                  disabled={
+                    (player === "w"
+                      ? Math.ceil(history.length / 2)
+                      : Math.floor(history.length / 2)) === 0
+                  }
+                />
+                <ToolButton
+                  label="Flip"
+                  icon={<FlipIcon />}
+                  onClick={() =>
+                    setOrientation((o) => (o === "white" ? "black" : "white"))
+                  }
+                />
+                <ToolButton
+                  label="Hints"
+                  icon={<HintIcon />}
+                  pressed={showPicks}
+                  onClick={() => setShowPicks((v) => !v)}
+                />
+                <ToolButton
+                  label="Sound"
+                  icon={sound ? <SoundIcon /> : <MuteIcon />}
+                  pressed={sound}
+                  onClick={toggleSound}
+                />
+              </div>
+              <ToolButton
+                label="Resign"
+                icon={<FlagIcon />}
+                onClick={resign}
+                disabled={over || history.length === 0}
+              />
+            </div>
           </div>
 
           <div className="flex min-w-0 flex-col gap-4 pb-6 lg:pb-8">
@@ -807,6 +845,18 @@ export function ChessGame({
                   </p>
                 </div>
               )}
+            </div>
+
+            <div
+              data-name="chess-game-buttons"
+              className="flex flex-wrap gap-2"
+            >
+              <DockButton variant="primary" onClick={() => newGame()}>
+                New game
+              </DockButton>
+              <DockButton onClick={() => newGame(player === "w" ? "b" : "w")}>
+                Play as {player === "w" ? "black" : "white"}
+              </DockButton>
             </div>
 
             <div className="border-t border-stone-200 pt-3 dark:border-stone-800">
@@ -976,42 +1026,6 @@ export function ChessGame({
           {announce} {status}
         </p>
       </Stage>
-
-      <Dock label="Game controls">
-        <DockButton variant="primary" onClick={() => newGame()}>
-          New game
-        </DockButton>
-        <DockButton onClick={() => newGame(player === "w" ? "b" : "w")}>
-          Play as {player === "w" ? "black" : "white"}
-        </DockButton>
-        <DockDivider />
-        <DockButton
-          onClick={takeBack}
-          disabled={
-            (player === "w"
-              ? Math.ceil(history.length / 2)
-              : Math.floor(history.length / 2)) === 0
-          }
-        >
-          Take back
-        </DockButton>
-        <DockButton onClick={resign} disabled={over || history.length === 0}>
-          Resign
-        </DockButton>
-        <DockButton
-          onClick={() =>
-            setOrientation((o) => (o === "white" ? "black" : "white"))
-          }
-        >
-          Flip
-        </DockButton>
-        <DockButton pressed={showPicks} onClick={() => setShowPicks((v) => !v)}>
-          Hints
-        </DockButton>
-        <DockButton pressed={sound} onClick={toggleSound}>
-          Sound
-        </DockButton>
-      </Dock>
     </div>
   );
 }
@@ -1029,3 +1043,101 @@ function MoveCell({ move }: { move?: { san: string; time?: number } }) {
     </span>
   );
 }
+
+/** A small icon button for the toolbar under the board. The label shows from sm up. */
+function ToolButton({
+  label,
+  icon,
+  pressed,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  icon: ReactNode;
+  pressed?: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        motion,
+        "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900 disabled:cursor-not-allowed disabled:opacity-40 dark:focus-visible:outline-stone-100",
+        pressed
+          ? "bg-stone-200 text-stone-900 dark:bg-stone-700 dark:text-stone-50"
+          : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-50"
+      )}
+    >
+      <span aria-hidden className="size-4">
+        {icon}
+      </span>
+      <span aria-hidden className="hidden sm:inline">
+        {label}
+      </span>
+    </button>
+  );
+}
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const UndoIcon = () => (
+  <Icon>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Icon>
+);
+const FlipIcon = () => (
+  <Icon>
+    <path d="M7 4v16" />
+    <path d="m3 8 4-4 4 4" />
+    <path d="M17 20V4" />
+    <path d="m21 16-4 4-4-4" />
+  </Icon>
+);
+const HintIcon = () => (
+  <Icon>
+    <path d="M9 18h6" />
+    <path d="M10 22h4" />
+    <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z" />
+  </Icon>
+);
+const SoundIcon = () => (
+  <Icon>
+    <path d="M11 5 6 9H2v6h4l5 4V5z" />
+    <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+    <path d="M19 5a10 10 0 0 1 0 14" />
+  </Icon>
+);
+const MuteIcon = () => (
+  <Icon>
+    <path d="M11 5 6 9H2v6h4l5 4V5z" />
+    <path d="m22 9-6 6" />
+    <path d="m16 9 6 6" />
+  </Icon>
+);
+const FlagIcon = () => (
+  <Icon>
+    <path d="M4 22V4" />
+    <path d="M4 4c5-3 9 3 16 0v10c-7 3-11-3-16 0" />
+  </Icon>
+);
