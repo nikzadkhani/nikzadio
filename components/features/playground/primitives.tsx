@@ -316,7 +316,7 @@ export function Slider({
           disabled={disabled}
           aria-valuetext={format(value)}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="block w-full accent-stone-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-900 disabled:cursor-not-allowed disabled:opacity-40 dark:accent-stone-100 dark:focus-visible:outline-stone-100"
+          className="block w-full accent-stone-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40 dark:accent-stone-100 dark:focus-visible:outline-teal-400"
         />
       </label>
       {hint && (

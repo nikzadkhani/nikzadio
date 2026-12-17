@@ -18,6 +18,10 @@ const setSlip = (percent: number) =>
   fireEvent.change(screen.getByRole("slider", { name: /Slip chance/ }), {
     target: { value: String(percent) },
   });
+const setSize = (n: number) =>
+  fireEvent.change(screen.getByRole("combobox", { name: "Lake size" }), {
+    target: { value: String(n) },
+  });
 const press = (key: string) =>
   fireEvent.keyDown(screen.getByRole("grid"), { key });
 
@@ -74,7 +78,7 @@ describe("FrozenLakePlayground", () => {
     it("splashes into a hole, then climbs out at the start", () => {
       vi.useFakeTimers();
       render(<FrozenLakePlayground />);
-      fireEvent.click(screen.getByRole("radio", { name: "4" }));
+      setSize(4);
       press("ArrowDown");
       press("ArrowRight");
       expect(penguin().getAttribute("data-mood")).toBe("splash");
@@ -93,7 +97,7 @@ describe("FrozenLakePlayground", () => {
 
     it("cheers at the igloo, then sets off again", () => {
       render(<FrozenLakePlayground />);
-      fireEvent.click(screen.getByRole("radio", { name: "4" }));
+      setSize(4);
       for (const key of [
         "ArrowDown",
         "ArrowDown",
@@ -119,7 +123,7 @@ describe("FrozenLakePlayground", () => {
 
     it("slides sideways on slippery ice", () => {
       render(<FrozenLakePlayground />);
-      fireEvent.click(screen.getByRole("radio", { name: "4" }));
+      setSize(4);
       setSlip(40);
       expect(
         screen.getByText(/a step slides sideways 40% of the time/)
@@ -145,36 +149,61 @@ describe("FrozenLakePlayground", () => {
       expect(screen.queryByRole("radio", { name: "Hopeless" })).toBeNull();
     });
 
-    it("steers from the buttons beside the lake, and leaves toggles to the toggles", () => {
+    it("steers from the move pad, and leaves the controls their own keys", () => {
       render(<FrozenLakePlayground />);
-      // Keyboard on a plain button still steers.
-      fireEvent.keyDown(screen.getByRole("button", { name: "Start over" }), {
+      // Keyboard on the move pad steers.
+      fireEvent.keyDown(screen.getByRole("button", { name: "Move right" }), {
         key: "ArrowRight",
       });
       expect(penguin().getAttribute("data-at")).toBe("1");
-      // Arrow keys on a toggle move the toggle and leave the penguin alone.
-      const size8 = screen.getByRole("radio", { name: "8" });
-      fireEvent.keyDown(size8, { key: "ArrowRight" });
+      // Arrow keys on a control beside the lake leave the penguin alone.
+      fireEvent.keyDown(screen.getByRole("button", { name: "Start over" }), {
+        key: "ArrowRight",
+      });
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Lake size" }), {
+        key: "ArrowDown",
+      });
+      fireEvent.keyDown(screen.getByRole("slider", { name: /Slip chance/ }), {
+        key: "ArrowRight",
+      });
+      // And on the mode switch, they move the switch.
+      fireEvent.keyDown(
+        screen.getByRole("radio", { name: "Try it yourself" }),
+        {
+          key: "ArrowLeft",
+        }
+      );
       expect(
-        screen.getByRole("radio", { name: "10" }).getAttribute("aria-checked")
+        screen
+          .getByRole("radio", { name: "Watch it learn" })
+          .getAttribute("aria-checked")
       ).toBe("true");
-      expect(penguin().getAttribute("data-at")).toBe("0");
+      fireEvent.click(screen.getByRole("radio", { name: "Try it yourself" }));
+      expect(penguin().getAttribute("data-at")).toBe("1");
     });
 
-    it("hands focus back to the lake after a toggle is clicked", () => {
+    it("hands focus back to the lake after a control is clicked", () => {
       vi.useFakeTimers({ toFake: ["requestAnimationFrame"] });
       render(<FrozenLakePlayground />);
-      fireEvent.click(screen.getByRole("radio", { name: "4" }), { detail: 1 });
+      fireEvent.click(screen.getByRole("button", { name: "Random lake" }), {
+        detail: 1,
+      });
+      act(() => {
+        vi.advanceTimersByTime(20);
+      });
+      expect(document.activeElement).toBe(screen.getByRole("grid"));
+      // A size picked with the mouse hands focus back too.
+      screen.getByRole("combobox", { name: "Lake size" }).focus();
+      fireEvent.pointerDown(
+        screen.getByRole("combobox", { name: "Lake size" })
+      );
+      setSize(4);
       act(() => {
         vi.advanceTimersByTime(20);
       });
       vi.useRealTimers();
       expect(document.activeElement).toBe(screen.getByRole("grid"));
-      press("ArrowRight");
-      expect(penguin().getAttribute("data-at")).toBe("1");
-      expect(
-        screen.getByRole("radio", { name: "4" }).getAttribute("aria-checked")
-      ).toBe("true");
+      expect(screen.getAllByRole("gridcell")).toHaveLength(16);
     });
 
     it("hides the move buttons while it learns on its own", () => {
@@ -201,7 +230,7 @@ describe("FrozenLakePlayground", () => {
 
   it("won't train when holes wall off the goal", () => {
     renderLearning();
-    fireEvent.click(screen.getByRole("radio", { name: "4" }));
+    setSize(4);
     const cells = () => screen.getAllByRole("gridcell");
     // Wall in the start square on the 4x4 map.
     fireEvent.keyDown(cells()[1], { key: "Enter" });
@@ -217,7 +246,7 @@ describe("FrozenLakePlayground", () => {
   it("only offers slippery ice on 8x8 and smaller", () => {
     renderLearning();
     setSlip(20);
-    fireEvent.click(screen.getByRole("radio", { name: "12" }));
+    setSize(12);
     const slider = screen.getByRole("slider", {
       name: /Slip chance/,
     }) as HTMLInputElement;
@@ -303,7 +332,7 @@ describe("FrozenLakePlayground", () => {
         ],
       });
       renderLearning();
-      fireEvent.click(screen.getByRole("radio", { name: "4" }));
+      setSize(4);
       setSlip(60);
       expect(screen.getByText("Why these arrows")).toBeDefined();
       expect(

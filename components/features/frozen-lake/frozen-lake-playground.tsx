@@ -10,13 +10,15 @@ import {
 } from "react";
 import { cn } from "@/utils/cn";
 import {
-  Dock,
-  DockButton,
+  ActionButton,
+  Choice,
+  ChoiceSelect,
+  ControlRow,
   InfoCard,
-  Segmented,
+  PlayCard,
+  Readouts,
   Slider,
-  Stage,
-  StatChip,
+  isControlKeyTarget,
   motion,
 } from "@/features/playground";
 import {
@@ -268,12 +270,12 @@ export function FrozenLakePlayground() {
   }, [play.mood, commitPlay]);
 
   // Arrow keys (or WASD) steer the penguin while the page itself, the lake or
-  // one of the plain buttons has focus, so nobody has to click into the lake
-  // first. Controls that use arrow keys themselves, like the toggles and the
-  // slider, keep them.
+  // the move pad has focus, so nobody has to click into the lake first. Keys
+  // pressed on a control (the mode switch, a choice, the slider, the buttons
+  // beside the lake) belong to that control.
   const rootRef = useRef<HTMLDivElement>(null);
-  const playAreaRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const pointerRef = useRef(false);
   const modeRef = useRef(mode);
   modeRef.current = mode;
   useEffect(() => {
@@ -282,15 +284,9 @@ export function FrozenLakePlayground() {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       const a = KEY_ACTIONS[e.key];
       if (a === undefined) return;
-      const t = e.target as HTMLElement | null;
-      const steers =
-        t === document.body ||
-        (!!t && !!playAreaRef.current?.contains(t)) ||
-        (!!t &&
-          !!rootRef.current?.contains(t) &&
-          t.tagName === "BUTTON" &&
-          !t.getAttribute("role"));
-      if (!steers) return;
+      if (isControlKeyTarget(e.target)) return;
+      const t = e.target as Node | null;
+      if (t !== document.body && !(t && rootRef.current?.contains(t))) return;
       e.preventDefault();
       movePenguin(a);
     };
@@ -299,16 +295,20 @@ export function FrozenLakePlayground() {
   }, [mode, movePenguin]);
 
   // After a click or tap on a control, hand focus back to the lake, so the
-  // arrow keys steer the penguin and leave the toggle that was clicked alone.
-  // Keyboard presses (detail 0) keep focus where the visitor put it.
-  const onClickControl = (e: React.MouseEvent) => {
-    if (e.detail === 0) return;
-    const t = e.target as HTMLElement;
-    if (!t.closest("button, input") || t.closest("[data-cell]")) return;
+  // arrow keys steer the penguin and leave the control that was clicked
+  // alone. Keyboard presses keep focus where the visitor put it.
+  const backToLake = () => {
     requestAnimationFrame(() => {
       if (modeRef.current === "play")
         gridRef.current?.focus({ preventScroll: true });
     });
+  };
+  const onClickControl = (e: React.MouseEvent) => {
+    if (e.detail === 0) return;
+    const t = e.target as HTMLElement;
+    // A dropdown hands focus back once a size is picked, not when it opens.
+    if (!t.closest("button, input") || t.closest("[data-cell]")) return;
+    backToLake();
   };
 
   // Training loop: a fixed number of moves or episodes per second, so
@@ -628,273 +628,273 @@ export function FrozenLakePlayground() {
   const glide = playing || stepping;
   const playTrail = new Set(playing ? play.trail : []);
 
-  return (
-    <div ref={rootRef} onClick={onClickControl} className="space-y-8">
-      <Stage label="Frozen Lake">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
-          <div>
-            <Segmented
-              label="Mode"
-              hideLabel
-              value={mode}
-              onChange={changeMode}
-              options={[
-                { value: "play", label: "Try it yourself" },
-                { value: "learn", label: "Watch it learn" },
-              ]}
-              className="mx-auto mb-3 w-fit"
-            />
-            <p className="mx-auto mb-4 max-w-[30rem] text-center text-sm text-stone-600 dark:text-stone-300">
-              {playing
-                ? "Get the penguin home to its igloo. Fall through a hole and it swims back to the start."
-                : "Now the penguin tries on its own. It knows nothing about the lake, and learns only from the times it makes it home."}
-              {slippery &&
-                ` The ice is slippery: a step slides sideways ${slipPercent}% of the time.`}
-            </p>
-            {playing ? (
-              <div className="mb-4 flex flex-wrap justify-center gap-x-5 gap-y-1">
-                <StatChip label="Moves" value={String(play.moves)} />
-                <StatChip label="Splashes" value={String(play.splashes)} />
-                <StatChip
-                  label="Made it home"
-                  value={String(play.homes)}
-                  tone={play.homes > 0 ? "good" : "neutral"}
-                />
-              </div>
-            ) : (
-              <div className="mb-4 flex flex-wrap justify-center gap-x-5 gap-y-1">
-                <StatChip
-                  label="Episodes"
-                  value={agent.episodes.toLocaleString()}
-                />
-                <StatChip
-                  label="Wins, last 100"
-                  value={agent.recent.length ? pct(winRate) : "–"}
-                />
-                {slippery ? (
-                  <>
-                    <StatChip
-                      label="Odds now"
-                      value={reachable && started ? pct(chance) : "–"}
-                      tone={done ? "good" : "neutral"}
-                    />
-                    <StatChip
-                      label="Best possible"
-                      value={reachable ? pct(best) : "–"}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <StatChip
-                      label="Its route"
-                      value={
-                        !started
-                          ? "–"
-                          : routeMoves !== null
-                            ? `${routeMoves} moves`
-                            : "None yet"
-                      }
-                      tone={
-                        routeMoves !== null && routeMoves === fewest
-                          ? "good"
-                          : "neutral"
-                      }
-                    />
-                    <StatChip
-                      label="Fewest possible"
-                      value={fewest === null ? "–" : String(fewest)}
-                    />
-                  </>
-                )}
-              </div>
-            )}
+  const readouts = playing
+    ? [
+        { label: "Moves", value: play.moves },
+        { label: "Splashes", value: play.splashes },
+        {
+          label: "Made it home",
+          value: play.homes,
+          tone: play.homes > 0 ? ("good" as const) : ("neutral" as const),
+        },
+      ]
+    : [
+        { label: "Episodes", value: agent.episodes.toLocaleString() },
+        {
+          label: "Wins, last 100",
+          value: agent.recent.length ? pct(winRate) : "–",
+        },
+        ...(slippery
+          ? [
+              {
+                label: "Odds now",
+                value: reachable && started ? pct(chance) : "–",
+                tone: done ? ("good" as const) : ("neutral" as const),
+              },
+              { label: "Best possible", value: reachable ? pct(best) : "–" },
+            ]
+          : [
+              {
+                label: "Its route",
+                value: !started
+                  ? "–"
+                  : routeMoves !== null
+                    ? `${routeMoves} moves`
+                    : "None yet",
+                tone:
+                  routeMoves !== null && routeMoves === fewest
+                    ? ("good" as const)
+                    : ("neutral" as const),
+              },
+              {
+                label: "Fewest possible",
+                value: fewest === null ? "–" : String(fewest),
+              },
+            ]),
+      ];
 
-            <div ref={playAreaRef}>
-              <div className="mx-auto w-full max-w-[30rem] rounded-lg border border-stone-200 bg-[#f3f6f8] p-2 sm:p-3 dark:border-stone-700 dark:bg-[#262f36]">
-                <div className="relative">
-                  <div
-                    ref={gridRef}
-                    role="grid"
-                    tabIndex={playing ? 0 : undefined}
-                    aria-label={
-                      playing
-                        ? `Frozen lake, ${size} by ${size}. Arrow keys move the penguin.`
-                        : `Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`
-                    }
-                    className="grid touch-none gap-px overflow-hidden rounded-[6px] bg-[#cbe2ee] ring-1 ring-[#b3d4e4] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-900 dark:bg-[#15293a] dark:ring-[#2f4b5f] dark:focus-visible:outline-stone-100"
-                    style={{
-                      gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
-                    }}
-                    onPointerDown={onPointerDown}
-                    onPointerMove={onPointerMove}
-                    onPointerUp={onPointerUp}
-                    onPointerCancel={endPaint}
-                    onPointerLeave={() => {
-                      endPaint();
-                      setInspectIdx(null);
-                    }}
-                  >
-                    {lake.cells.map((cell, idx) => {
-                      const visited = !playing && agent.visits[idx] > 0;
-                      const onTrail =
-                        (playing ? playTrail : trailSet).has(idx) &&
-                        cell !== "H";
-                      const label =
-                        cell === "S"
-                          ? "Start"
-                          : cell === "G"
-                            ? "Goal"
-                            : cell === "H"
-                              ? "Hole"
-                              : visited
-                                ? `Ice, penguin goes ${ACTIONS[policy[idx]]}`
-                                : "Ice";
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          role="gridcell"
-                          data-cell={idx}
-                          ref={(el) => {
-                            cellRefs.current[idx] = el;
-                          }}
-                          tabIndex={!playing && idx === focusIdx ? 0 : -1}
-                          aria-label={label}
-                          onKeyDown={(e) => onCellKey(e, idx)}
-                          onFocus={() => {
-                            setFocusIdx(idx);
-                            setInspectIdx(idx);
-                          }}
-                          onBlur={() => setInspectIdx(null)}
-                          className={cn(
-                            "relative flex aspect-square items-center justify-center overflow-hidden text-[10px] font-bold focus-visible:z-10",
-                            cell === "H"
-                              ? "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
-                              : cell === "G" || cell === "S"
-                                ? "bg-[#f3f6f8] dark:bg-[#262f36]"
-                                : "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
-                          )}
-                        >
-                          {cell === "F" && <IceCracks idx={idx} />}
-                          {cell === "F" && visited && (
-                            <span
-                              aria-hidden
-                              className="absolute inset-0 bg-sky-400 transition-opacity duration-300 dark:bg-sky-500"
-                              style={{ opacity: shade[idx] }}
-                            />
-                          )}
-                          {cell === "H" && <OpenWater idx={idx} />}
-                          {cell === "S" && <Footprints />}
-                          {cell === "G" && <Igloo />}
-                          {cell === "F" && visited && (
-                            <ArrowIcon action={policy[idx]} />
-                          )}
-                          {onTrail && idx !== penguinAt && (
-                            <span
-                              aria-hidden
-                              className="absolute h-[18%] w-[18%] rounded-full bg-orange-400/80"
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <Penguin
-                    key={
-                      playing ? `play-${play.life}` : `learn-${agent.episodes}`
-                    }
-                    size={size}
-                    at={penguinAt}
-                    mood={mood}
-                    went={went}
-                    glide={glide}
-                  />
-                  {!playing && route && route.cells.length > 1 && (
-                    <RouteLine
-                      size={size}
-                      cells={route.cells}
-                      reaches={route.end === "goal"}
-                    />
-                  )}
-                </div>
-              </div>
-              <p
-                className="mx-auto mt-4 min-h-[2.5rem] max-w-[30rem] text-center text-sm text-stone-600 dark:text-stone-300"
-                aria-live="polite"
+  const controls = (
+    <>
+      {playing ? (
+        <ControlRow>
+          <ActionButton
+            variant="primary"
+            className="flex-1"
+            onClick={startOver}
+          >
+            Start over
+          </ActionButton>
+          <ActionButton onClick={newLake}>Random lake</ActionButton>
+        </ControlRow>
+      ) : (
+        <>
+          <ControlRow>
+            <ActionButton
+              variant="primary"
+              className="flex-1"
+              onClick={toggleRunning}
+              disabled={!reachable}
+            >
+              {running ? "Pause" : started && !stopReason ? "Resume" : "Train"}
+            </ActionButton>
+            <ActionButton onClick={forget}>Forget</ActionButton>
+          </ControlRow>
+          <Choice
+            label="Speed"
+            value={speed}
+            onChange={setSpeed}
+            options={(Object.keys(SPEEDS) as Speed[]).map((k) => ({
+              value: k,
+              label: SPEEDS[k].label,
+            }))}
+          />
+        </>
+      )}
+      <ChoiceSelect
+        label="Lake size"
+        value={String(size)}
+        onChange={(v) => {
+          changeSize(Number(v));
+          if (pointerRef.current) backToLake();
+        }}
+        options={SIZES.map((n) => ({ value: String(n), label: `${n} × ${n}` }))}
+      />
+      <Slider
+        label="Slip chance"
+        value={slipPercent}
+        min={0}
+        max={SLIP_MAX}
+        step={SLIP_STEP}
+        format={(v) => `${v}%`}
+        onChange={changeSlip}
+        disabled={!canSlip}
+        hint={
+          canSlip ? (
+            <SlipOdds percent={slipPercent} />
+          ) : (
+            `Slippery ice is for ${MAX_SLIPPERY_SIZE} × ${MAX_SLIPPERY_SIZE} and smaller.`
+          )
+        }
+      />
+      {!playing && (
+        <ControlRow>
+          <ActionButton onClick={newLake}>Random lake</ActionButton>
+          <ActionButton onClick={clearHoles}>Clear holes</ActionButton>
+        </ControlRow>
+      )}
+      <Readouts
+        className="mt-auto border-t border-stone-200 pt-3 dark:border-stone-800"
+        items={readouts}
+      />
+    </>
+  );
+
+  return (
+    <div
+      ref={rootRef}
+      onClick={onClickControl}
+      onPointerDown={() => {
+        pointerRef.current = true;
+      }}
+      onKeyDown={() => {
+        pointerRef.current = false;
+      }}
+      className="space-y-8"
+    >
+      <PlayCard label="Frozen Lake" controls={controls}>
+        <Choice
+          label="Mode"
+          hideLabel
+          value={mode}
+          onChange={changeMode}
+          options={[
+            { value: "play", label: "Try it yourself" },
+            { value: "learn", label: "Watch it learn" },
+          ]}
+          className="mx-auto mb-3 w-fit"
+        />
+        <p className="mx-auto mb-4 max-w-[30rem] text-center text-sm text-stone-600 dark:text-stone-300">
+          {playing
+            ? "Get the penguin home to its igloo. Fall through a hole and it swims back to the start."
+            : "Now the penguin tries on its own. It knows nothing about the lake, and learns only from the times it makes it home."}
+          {slippery &&
+            ` The ice is slippery: a step slides sideways ${slipPercent}% of the time.`}
+        </p>
+        <div>
+          <div className="mx-auto w-full max-w-[30rem] rounded-lg border border-stone-200 bg-[#f3f6f8] p-2 sm:p-3 dark:border-stone-700 dark:bg-[#262f36]">
+            <div className="relative">
+              <div
+                ref={gridRef}
+                role="grid"
+                tabIndex={playing ? 0 : undefined}
+                aria-label={
+                  playing
+                    ? `Frozen lake, ${size} by ${size}. Arrow keys move the penguin.`
+                    : `Frozen lake, ${size} by ${size}. Arrow keys move, Enter toggles a hole.`
+                }
+                className="grid touch-none gap-px overflow-hidden rounded-[6px] bg-[#cbe2ee] ring-1 ring-[#b3d4e4] select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-900 dark:bg-[#15293a] dark:ring-[#2f4b5f] dark:focus-visible:outline-stone-100"
+                style={{
+                  gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+                }}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={endPaint}
+                onPointerLeave={() => {
+                  endPaint();
+                  setInspectIdx(null);
+                }}
               >
-                {status}
-              </p>
-              {playing && <MovePad onMove={movePenguin} />}
+                {lake.cells.map((cell, idx) => {
+                  const visited = !playing && agent.visits[idx] > 0;
+                  const onTrail =
+                    (playing ? playTrail : trailSet).has(idx) && cell !== "H";
+                  const label =
+                    cell === "S"
+                      ? "Start"
+                      : cell === "G"
+                        ? "Goal"
+                        : cell === "H"
+                          ? "Hole"
+                          : visited
+                            ? `Ice, penguin goes ${ACTIONS[policy[idx]]}`
+                            : "Ice";
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      role="gridcell"
+                      data-cell={idx}
+                      ref={(el) => {
+                        cellRefs.current[idx] = el;
+                      }}
+                      tabIndex={!playing && idx === focusIdx ? 0 : -1}
+                      aria-label={label}
+                      onKeyDown={(e) => onCellKey(e, idx)}
+                      onFocus={() => {
+                        setFocusIdx(idx);
+                        setInspectIdx(idx);
+                      }}
+                      onBlur={() => setInspectIdx(null)}
+                      className={cn(
+                        "relative flex aspect-square items-center justify-center overflow-hidden text-[10px] font-bold focus-visible:z-10",
+                        cell === "H"
+                          ? "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
+                          : cell === "G" || cell === "S"
+                            ? "bg-[#f3f6f8] dark:bg-[#262f36]"
+                            : "cursor-pointer bg-[#dceef7] dark:bg-[#1c3545]"
+                      )}
+                    >
+                      {cell === "F" && <IceCracks idx={idx} />}
+                      {cell === "F" && visited && (
+                        <span
+                          aria-hidden
+                          className="absolute inset-0 bg-sky-400 transition-opacity duration-300 dark:bg-sky-500"
+                          style={{ opacity: shade[idx] }}
+                        />
+                      )}
+                      {cell === "H" && <OpenWater idx={idx} />}
+                      {cell === "S" && <Footprints />}
+                      {cell === "G" && <Igloo />}
+                      {cell === "F" && visited && (
+                        <ArrowIcon action={policy[idx]} />
+                      )}
+                      {onTrail && idx !== penguinAt && (
+                        <span
+                          aria-hidden
+                          className="absolute h-[18%] w-[18%] rounded-full bg-orange-400/80"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <Penguin
+                key={playing ? `play-${play.life}` : `learn-${agent.episodes}`}
+                size={size}
+                at={penguinAt}
+                mood={mood}
+                went={went}
+                glide={glide}
+              />
+              {!playing && route && route.cells.length > 1 && (
+                <RouteLine
+                  size={size}
+                  cells={route.cells}
+                  reaches={route.end === "goal"}
+                />
+              )}
             </div>
           </div>
-
-          <ControlPanel>
-            {playing ? (
-              <Dock label="Your penguin" className="mt-0">
-                <DockButton variant="primary" onClick={startOver}>
-                  Start over
-                </DockButton>
-                <DockButton onClick={newLake}>Random lake</DockButton>
-              </Dock>
-            ) : (
-              <>
-                <Dock label="Training" className="mt-0">
-                  <DockButton
-                    variant="primary"
-                    onClick={toggleRunning}
-                    disabled={!reachable}
-                  >
-                    {running
-                      ? "Pause"
-                      : started && !stopReason
-                        ? "Resume"
-                        : "Train"}
-                  </DockButton>
-                  <DockButton onClick={forget}>Forget</DockButton>
-                </Dock>
-                <Segmented
-                  label="Speed"
-                  value={speed}
-                  onChange={setSpeed}
-                  options={(Object.keys(SPEEDS) as Speed[]).map((k) => ({
-                    value: k,
-                    label: SPEEDS[k].label,
-                  }))}
-                />
-              </>
-            )}
-            <Segmented
-              label="Lake size"
-              value={String(size)}
-              onChange={(v) => changeSize(Number(v))}
-              options={SIZES.map((n) => ({ value: String(n), label: `${n}` }))}
-            />
-            <Slider
-              label="Slip chance"
-              value={slipPercent}
-              min={0}
-              max={SLIP_MAX}
-              step={SLIP_STEP}
-              format={(v) => `${v}%`}
-              onChange={changeSlip}
-              disabled={!canSlip}
-              hint={
-                canSlip ? (
-                  <SlipOdds percent={slipPercent} />
-                ) : (
-                  `Slippery ice is for ${MAX_SLIPPERY_SIZE}x${MAX_SLIPPERY_SIZE} and smaller.`
-                )
-              }
-            />
-            {!playing && (
-              <Dock label="Lake" className="mt-0">
-                <DockButton onClick={newLake}>Random lake</DockButton>
-                <DockButton onClick={clearHoles}>Clear holes</DockButton>
-              </Dock>
-            )}
-          </ControlPanel>
+          <p
+            className="mx-auto mt-4 min-h-[2.5rem] max-w-[30rem] text-center text-sm text-stone-600 dark:text-stone-300"
+            aria-live="polite"
+          >
+            {status}
+          </p>
+          {playing && <MovePad onMove={movePenguin} />}
         </div>
-      </Stage>
+      </PlayCard>
 
       {!playing && (
         <InfoCard title={slippery ? "Why these arrows" : "Why this route"}>
@@ -915,15 +915,6 @@ export function FrozenLakePlayground() {
           </div>
         </InfoCard>
       )}
-    </div>
-  );
-}
-
-/** The controls, beside the lake on wide screens and under it on phones. */
-function ControlPanel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="space-y-5 border-t border-stone-200 pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6 dark:border-stone-800">
-      {children}
     </div>
   );
 }
