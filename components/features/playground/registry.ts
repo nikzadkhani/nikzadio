@@ -70,6 +70,10 @@ export const experiments: Experiment[] = [
 
 export const PLAYGROUND_PATH = "/playground";
 
+/** Where the Playground lives on the site: a section of the home page. */
+export const PLAYGROUND_SECTION_ID = "playground";
+export const PLAYGROUND_HOME = `/#${PLAYGROUND_SECTION_ID}`;
+
 export function experimentHref(slug: string): string {
   return `${PLAYGROUND_PATH}/${slug}`;
 }

@@ -1,6 +1,10 @@
-// The Playground index: a picture of each experiment, its name and one line
-// about it. The pictures are real screenshots, so the hub shows what you get.
+"use client";
 
+// The Playground section of the home page: a picture of each experiment, its
+// name and one line about it. The pictures are real screenshots, so the
+// section shows what you get. Each picture opens the experiment's own page.
+
+import { motion, type Variants } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -10,44 +14,58 @@ import {
   type Experiment,
 } from "./registry";
 
-export function PlaygroundHub({
-  list = liveExperiments(),
+const list: Variants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { staggerChildren: 0.08 } },
+};
+
+const tile: Variants = {
+  hidden: { opacity: 0, y: 16 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.5, ease: [0.2, 0, 0, 1] },
+  },
+};
+
+export function PlaygroundSection({
+  experiments = liveExperiments(),
 }: {
-  list?: Experiment[];
+  experiments?: Experiment[];
 }) {
   return (
-    <div className="playground-bleed space-y-10 sm:space-y-14">
-      <header className="max-w-2xl space-y-4">
-        <h1 className="text-5xl font-semibold tracking-tight text-stone-900 sm:text-6xl dark:text-stone-50">
-          Playground
-        </h1>
-        <p className="text-lg leading-relaxed text-stone-600 dark:text-stone-300">
-          Some small things I made for fun. Click one to play with it.
-        </p>
-      </header>
+    <section data-name="playground-section">
+      <h2 className="mb-6 ml-1 text-sm font-semibold tracking-widest text-stone-900 uppercase sm:mb-8 dark:text-stone-100">
+        Playground
+      </h2>
+      <p className="mb-8 ml-1 max-w-xl text-lg leading-relaxed text-stone-600 dark:text-stone-300">
+        Some small things I made for fun. Click one to play with it.
+      </p>
 
-      {list.length > 0 ? (
-        <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2">
-          {list.map((e, i) => (
-            <li key={e.slug}>
-              <Tile experiment={e} eager={i < 2} />
-            </li>
+      {experiments.length > 0 ? (
+        <motion.ul
+          className="grid gap-x-6 gap-y-10 sm:grid-cols-2"
+          variants={list}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: "-50px" }}
+        >
+          {experiments.map((e) => (
+            <motion.li key={e.slug} variants={tile}>
+              <Tile experiment={e} />
+            </motion.li>
           ))}
-        </ul>
+        </motion.ul>
       ) : (
-        <p className="text-stone-500 dark:text-stone-400">Nothing here yet.</p>
+        <p className="ml-1 text-stone-500 dark:text-stone-400">
+          Nothing here yet.
+        </p>
       )}
-    </div>
+    </section>
   );
 }
 
-function Tile({
-  experiment,
-  eager,
-}: {
-  experiment: Experiment;
-  eager: boolean;
-}) {
+function Tile({ experiment }: { experiment: Experiment }) {
   return (
     <Link href={experimentHref(experiment.slug)} className="group block">
       <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-100 dark:border-stone-800 dark:bg-stone-900">
@@ -56,14 +74,13 @@ function Tile({
           alt=""
           width={1200}
           height={900}
-          sizes="(min-width: 1024px) 31rem, (min-width: 640px) 50vw, 100vw"
-          priority={eager}
-          className="aspect-[4/3] w-full object-cover"
+          sizes="(min-width: 768px) 22rem, 100vw"
+          className="aspect-[4/3] w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.2,0,0,1)] group-hover:scale-[1.02] motion-reduce:transition-none"
         />
       </div>
-      <h2 className="mt-4 text-xl font-semibold tracking-tight text-stone-900 decoration-1 underline-offset-4 group-hover:underline group-focus-visible:underline dark:text-stone-50">
+      <h3 className="mt-4 text-xl font-semibold tracking-tight text-stone-900 decoration-1 underline-offset-4 group-hover:underline group-focus-visible:underline dark:text-stone-50">
         {experiment.title}
-      </h2>
+      </h3>
       <p className="mt-1 leading-relaxed text-stone-600 dark:text-stone-300">
         {experiment.blurb}
       </p>

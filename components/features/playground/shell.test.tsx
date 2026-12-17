@@ -56,4 +56,14 @@ describe("ExperienceShell", () => {
     expect(screen.queryByRole("link", { name: /code on github/i })).toBeNull();
     expect(screen.getByRole("link", { name: /playground/i })).toBeTruthy();
   });
+
+  it("takes you back to the Playground section of the home page", () => {
+    render(
+      <ExperienceShell slug="one" lede={<p>Hi.</p>}>
+        <div />
+      </ExperienceShell>
+    );
+    const back = screen.getByRole("link", { name: /^playground$/i });
+    expect(back.getAttribute("href")).toBe("/#playground");
+  });
 });

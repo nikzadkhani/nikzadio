@@ -3,6 +3,7 @@ import { InteractiveSkills } from "@/features/skills";
 import { ExperienceSection } from "@/features/experience";
 import { EducationSection } from "@/features/education";
 import { PublicationsSection } from "@/features/publications";
+import { PlaygroundSection } from "@/features/playground/hub";
 import { Footer } from "@/layout";
 
 export default function Page() {
@@ -24,6 +25,10 @@ export default function Page() {
 
       <div id="publications" className="scroll-mt-32">
         <PublicationsSection />
+      </div>
+
+      <div id="playground" className="scroll-mt-32">
+        <PlaygroundSection />
       </div>
 
       <div id="contact" className="scroll-mt-32">

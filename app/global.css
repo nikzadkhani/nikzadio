@@ -137,3 +137,21 @@ p {
 .dark [data-name="pg-dock"] :focus-visible {
   outline-color: #1c1917 !important;
 }
+
+/* A game page's title rises in the way the home page's sections do. */
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+.enter-up {
+  animation: enter-up 0.5s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter-up {
+    animation: none;
+  }
+}
