@@ -55,6 +55,16 @@
     scrollbar-width: none;
   }
 
+  /* Playground pages are wider than the 768px column the rest of the site
+     uses. This centres a box of up to 64rem on the page from inside that
+     column, keeping at least 1.5rem free on each side and never causing a
+     horizontal scrollbar. */
+  .playground-bleed {
+    --pg-width: min(64rem, calc(100vw - 3rem));
+    width: var(--pg-width);
+    margin-left: calc((100% - var(--pg-width)) / 2);
+  }
+
   .mask-gradient-x {
     mask-image: linear-gradient(
       to right,
@@ -112,4 +122,18 @@ p {
 .dark :focus-visible {
   outline-color: #f5f5f4 !important;
   /* stone-100 */
+}
+
+/* The top nav and the Playground dock are dark in light mode and light in
+   dark mode, the opposite of the page, so their focus ring flips too or it
+   would vanish against them. */
+[data-name="site-nav"] :focus-visible,
+[data-name="pg-dock"] :focus-visible {
+  outline-color: #fafaf9 !important;
+  outline-offset: 2px !important;
+}
+
+.dark [data-name="site-nav"] :focus-visible,
+.dark [data-name="pg-dock"] :focus-visible {
+  outline-color: #1c1917 !important;
 }

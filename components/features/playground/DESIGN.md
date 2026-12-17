@@ -1,0 +1,115 @@
+# Playground design rules
+
+The Playground is one section of nikzad.io, not a separate app. Every
+experiment should look like a page of the same notebook: the frame is
+identical everywhere, and only what sits inside the stage changes.
+
+## Structure: separate pages, one frame
+
+- Each experiment is its own route under `/playground/<slug>`. That gives it
+  a link people can share, its own entry in the sitemap, and its own code
+  bundle, so the 6 MB style model or the WebGL tank never loads on another
+  page.
+- It is not a single-page app with tabs. The experiments are heavy and
+  unrelated, and a shell that kept them all mounted would cost every visitor
+  the weight of all of them.
+- Navigation still feels like one app: the site header stays put and Next.js
+  swaps only the page content, with no full reload.
+- The hub is a gallery: a real screenshot of each experiment, its name and
+  one line. No numbers, categories, tags or arrows. Add groups only if the
+  list passes about twelve.
+- Hub pictures live in `public/playground/previews/<slug>.jpg`, 1200×900.
+  Boards and grids sit whole on stone-100; photos and screens fill the
+  frame. Take them from the real page, never draw a stand-in.
+- Every page links its code in one place: pass `source` to the shell and it
+  shows "Code on GitHub ↗" at the top right, across from the back link. A
+  page with its own repo links that repo; any other page links its folder
+  in this repo. Don't repeat the link in the notes. Hub
+  tiles carry no code link, because each tile is already one link.
+
+## Who owns what
+
+| Layer       | Owner           | What it is                                                                                            |
+| ----------- | --------------- | ----------------------------------------------------------------------------------------------------- |
+| Site chrome | the site        | Top nav, theme, fonts. Unchanged by the Playground.                                                   |
+| Frame       | `playground/`   | Hub gallery, back link, code link, title, lede, notes, previous and next.                             |
+| Controls    | `playground/`   | `Stage`, `Dock`, `DockButton`, `StatChip` (a plain readout), `InfoCard` (a ruled note), `HowItWorks`. |
+| Instrument  | each experiment | What is drawn inside the `Stage`: the grid, the canvas, the terminal text.                            |
+
+An experiment page should only compose these pieces. If it needs a new kind
+of control, add it to `primitives.tsx` so every experiment can use it, rather
+than styling one locally.
+
+## Type
+
+- Inter for everything a person reads. Titles are semibold and tight, the
+  same as the rest of the site.
+- Mono only for things that are literally code or numbers that change:
+  commands, file names, live readouts. Never for labels or decoration.
+- No uppercase, letter-spaced labels inside the Playground. Write labels in
+  sentence case.
+
+## Colour
+
+- Stone for all chrome, in light and dark.
+- Buttons match the home page: the one main action is filled stone-900
+  (stone-100 in dark), the rest are stone-100 with a hairline border.
+- One accent, teal-700 (teal-400 in dark), for a "this worked" readout and
+  focus rings. Never for a button.
+- The instrument may use its own colours, inside the stage only: the lake's
+  blues, the painting, the terminal's ANSI colours.
+
+## Shape
+
+- Hairlines, not boxes. Notes and asides are separated by a top rule, not
+  put in cards.
+- The stage is the only filled surface: 12px corners, a hairline border, no
+  shadow. Anything nested inside it uses 8px corners or none.
+- Pills are for buttons only. The `Dock` is a plain row of them under the
+  stage, not a floating bar. Readouts and labels are plain text.
+- No fake window chrome (traffic-light dots), no gradients, no glow, no
+  illustrations standing in for the real thing.
+
+## Motion
+
+- The instrument is the only thing that moves on its own. The frame never
+  animates in: no fade or stagger on load, because people come here to use
+  something, not to watch the page arrive.
+- Feedback motion is small and fast: 150ms, `cubic-bezier(0.2, 0, 0, 1)`,
+  colour and up to 4px of movement. Use the `motion` class string from
+  `primitives.tsx` so every control moves the same way.
+- Hub tiles: on hover or keyboard focus the title underlines. The picture
+  stays still. No lift, no shadow.
+- No page transitions. Moving between experiments swaps the content at once.
+- Loading: the stage keeps its final size from the first paint, so nothing
+  jumps. Show progress as a thin bar and a few plain words
+  ("Mixing the paints…"), never a spinner or a shimmer.
+- `prefers-reduced-motion`: frame transitions are off. An experiment that
+  animates by itself should start still and wait for a press, or move at a
+  calm pace with no flashing. Motion that a person starts (Train, Feed)
+  still runs.
+
+## Copy
+
+Write the way I'd describe it to a friend who just opened the page. The
+reader knows nothing about how we built it, so the page says what the
+thing is and how to play with it, and nothing about our choices.
+
+- First person, plain, short. "An agent that learns to cross a frozen
+  lake", "Draw holes in the ice".
+- No dates and no history. No years, no old versus new, no "my 2021 X" or
+  "my solver". Name a thing by what it is ("letter frequency", "minimax").
+  The "Code on GitHub" link is the only place the history lives.
+- Lede: what it is and what to do, in one or two sentences.
+- Hub line: one sentence, same idea.
+- "How it works" explains the mechanism (the agent learns by trial and
+  reward), never why we picked it or what we fixed along the way.
+- Cut any line that answers a worry only we had: privacy, uploads,
+  servers, cost, upkeep, file size, load time, accuracy scores, bugs found.
+  Test: would a visitor with no context have asked this?
+- No "X, not Y", "no X, no Y" or "isn't X, it's Y". Say the positive thing.
+- No lists of three for rhythm, no fragments joined by semicolons or
+  dashes, no stat strings like "56% · 83% · 1.2 MB".
+- No stock words: seamless, effortless, delightful, simply, just, explore,
+  dive in, journey.
+- No facts row under the lede. If a fact matters, it goes in a sentence.
