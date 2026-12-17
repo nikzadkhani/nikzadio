@@ -265,7 +265,8 @@ export function Toggle({
 
 /**
  * Pick one of two to four short options: a theme, a mode, a lake size.
- * A radio group, so arrow keys move between options while it has focus.
+ * Four options sit two by two. A radio group, so arrow keys move between
+ * options while it has focus.
  * For five or more options, or long names, use ChoiceSelect.
  */
 export function Choice<T extends string>({
@@ -304,7 +305,13 @@ export function Choice<T extends string>({
           {label}
         </div>
       )}
-      <div className="flex rounded-md bg-stone-200/70 p-0.5 dark:bg-stone-800/80">
+      <div
+        className={cn(
+          "rounded-md bg-stone-200/70 p-0.5 dark:bg-stone-800/80",
+          // Four options don't fit one row of a 15rem rail, so they go two by two.
+          options.length > 3 ? "grid grid-cols-2 gap-0.5" : "flex"
+        )}
+      >
         {options.map((o, i) => {
           const checked = o.value === value;
           return (
