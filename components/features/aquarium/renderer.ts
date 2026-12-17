@@ -428,12 +428,13 @@ export function createRenderer(canvas: HTMLCanvasElement, gl: GL): Renderer {
   );
 
   const dunes = (() => {
-    const NX = 48,
-      NZ = 32,
-      X0 = -7,
-      X1 = 7,
-      Z0 = -6,
-      Z1 = 7;
+    // wide enough that the edge stays in the fog however the tank is turned
+    const NX = 64,
+      NZ = 64,
+      X0 = -11,
+      X1 = 11,
+      Z0 = -11,
+      Z1 = 11;
     const p: number[] = [],
       n: number[] = [],
       i: number[] = [];

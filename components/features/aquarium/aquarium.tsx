@@ -67,7 +67,7 @@ const worldTheme = (v: View): ThemeId => (v === "original" ? "reef" : v);
 /** how far the tank turns when dragged, in degrees */
 const YAW_LIMIT = 75;
 const PITCH_MIN = -4;
-const PITCH_MAX = 35;
+const PITCH_MAX = 30;
 const PITCH_REST = 7;
 
 const REDUCED = "(prefers-reduced-motion: reduce)";

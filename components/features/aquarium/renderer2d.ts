@@ -383,14 +383,15 @@ export function createRenderer2D(
     closed: false,
   };
   const dunes: UnitMesh = (() => {
-    const NX = 18,
-      NZ = 12;
+    // wide enough that the edge stays out of view however the tank is turned
+    const NX = 20,
+      NZ = 20;
     const p: number[] = [];
     const t: number[] = [];
     for (let j = 0; j <= NZ; j++)
       for (let i = 0; i <= NX; i++) {
-        const x = -7 + (14 * i) / NX,
-          z = -6 + (13 * j) / NZ;
+        const x = -11 + (22 * i) / NX,
+          z = -11 + (22 * j) / NZ;
         p.push(x, duneHeight(x, z), z);
       }
     for (let j = 0; j < NZ; j++)
