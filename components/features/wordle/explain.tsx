@@ -297,7 +297,7 @@ function Tiles({ word, pattern }: { word: string; pattern: number }) {
     <span
       className="flex gap-1"
       role="img"
-      aria-label={`${word}: ${m.join("")}`}
+      aria-label={`${word}: ${m.map((x) => COLOUR[x]).join(", ")}`}
     >
       {word.split("").map((ch, i) => (
         <span
@@ -315,9 +315,17 @@ function Tiles({ word, pattern }: { word: string; pattern: number }) {
 }
 
 /** Five small squares for a colour pattern. */
+const COLOUR: Record<string, string> = { g: "green", y: "yellow", "-": "grey" };
+
 function Pattern({ pattern }: { pattern: number }) {
   return (
-    <span className="flex gap-0.5" aria-label={marks(pattern).join("")}>
+    <span
+      className="flex gap-0.5"
+      role="img"
+      aria-label={marks(pattern)
+        .map((m) => COLOUR[m])
+        .join(", ")}
+    >
       {marks(pattern).map((m, i) => (
         <span key={i} className={cn("size-3 rounded-[2px] border", TILE[m])} />
       ))}
@@ -719,7 +727,7 @@ function SplitResults({
       <div>
         <div
           aria-hidden
-          className="grid grid-cols-[1.25rem_3.5rem_repeat(3,minmax(0,1fr))] gap-x-3 px-2 pb-1 text-xs text-stone-500 dark:text-stone-400"
+          className="grid grid-cols-[1.25rem_minmax(0,1fr)_repeat(3,3.25rem)] gap-x-3 px-2 pb-1 text-xs text-stone-500 dark:text-stone-400"
         >
           <span />
           <span>Guess</span>
@@ -820,20 +828,20 @@ function SplitLine({
         onClick={() => onSelect(BANK[s.guess])}
         className={rowButtonClass(selected)}
       >
-        <span className="grid grid-cols-[1.25rem_3.5rem_repeat(3,minmax(0,1fr))] items-baseline gap-x-3">
+        <span className="grid grid-cols-[1.25rem_minmax(0,1fr)_repeat(3,3.25rem)] items-baseline gap-x-3">
           <span className={cn(num, "text-xs text-stone-400")}>{rank}</span>
-          <span className="font-semibold text-stone-900 dark:text-stone-50">
-            {BANK[s.guess]}
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="font-semibold text-stone-900 dark:text-stone-50">
+              {BANK[s.guess]}
+            </span>
+            {isPick && <Badge>plays this</Badge>}
+            {s.possible && <Badge>could be the answer</Badge>}
           </span>
           {cells.map((c, i) => (
             <span key={i} className={cn(num, "text-right")}>
               {c}
             </span>
           ))}
-        </span>
-        <span className="mt-0.5 flex flex-wrap gap-1 pl-8">
-          {isPick && <Badge>plays this</Badge>}
-          {s.possible && <Badge>could be the answer</Badge>}
         </span>
       </button>
     </li>
