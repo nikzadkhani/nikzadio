@@ -60,6 +60,10 @@ describe("SolverMath", () => {
     fireEvent.submit(input);
     screen.getByRole("button", { name: "Play crony" });
     screen.getByText(/crony can't be the answer any more/);
+
+    // The word stays picked when the strategy changes.
+    fireEvent.click(screen.getByRole("radio", { name: "Position frequency" }));
+    screen.getByRole("button", { name: "Play crony" });
   });
 
   it("starts again on a new word", () => {

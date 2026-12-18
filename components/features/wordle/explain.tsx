@@ -207,10 +207,7 @@ export function SolverMath({ answers }: { answers: readonly string[] }) {
               label="Strategy"
               value={method}
               options={METHODS}
-              onChange={(m) => {
-                setMethod(m);
-                setChosen(null);
-              }}
+              onChange={setMethod}
             />
           )}
 
@@ -650,7 +647,8 @@ function SplitPanel({
           them, in bits: for each group, take its share p of the words and add
           up p × log₂(1/p). More bits means a smaller group left on average. It
           tries all {bank} allowed words, including ones that can&apos;t be the
-          answer.
+          answer. On a tie it takes a word that could be the answer, then the
+          first in the word list.
         </p>
       ) : (
         <p>
