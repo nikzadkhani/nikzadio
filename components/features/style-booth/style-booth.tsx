@@ -1143,7 +1143,7 @@ function StyleTile({
         alt=""
         className="absolute inset-0 h-full w-full object-cover"
       />
-      <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-white">
+      <span className="absolute inset-x-0 bottom-0 bg-black/55 px-1 py-0.5 leading-tight text-balance text-white">
         {name}
       </span>
     </button>
