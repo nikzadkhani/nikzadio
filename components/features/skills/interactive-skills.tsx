@@ -6,6 +6,7 @@ import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { SpotlightCard } from "@/ui";
 import { SKILLS, EXPERIENCE, PUBLICATIONS } from "data/portfolio";
+import { SectionHeading } from "@/ui/section-heading";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -101,10 +102,8 @@ export function InteractiveSkills() {
     : { relatedExperience: [], relatedPublications: [], totalYears: 0 };
 
   return (
-    <section className="sm:mb-24" data-name="skills-section">
-      <h2 className="text-fluid-h2 mb-12 text-stone-900 dark:text-stone-100">
-        Skills
-      </h2>
+    <section data-name="skills-section">
+      <SectionHeading>Skills</SectionHeading>
 
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-8">
         {/* Left Column: Skills List */}

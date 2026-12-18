@@ -1,5 +1,4 @@
 import {
-  PLAYGROUND_PATH,
   experimentHref,
   liveExperiments,
 } from "@/features/playground/registry";
@@ -10,7 +9,6 @@ export default async function sitemap() {
   let routes = [
     "",
     "/resume",
-    PLAYGROUND_PATH,
     ...liveExperiments().map((e) => experimentHref(e.slug)),
   ].map((route) => ({
     url: `${baseUrl}${route}`,

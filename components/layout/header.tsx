@@ -7,12 +7,20 @@ import { useState } from "react";
 import { ThemeToggle } from "@/ui";
 
 // Section links start with "/" so they also work from subpages like /playground.
-const navItems = [
+const navItems: {
+  name: string;
+  path: string;
+  narrowHide?: boolean;
+  desktopOnly?: boolean;
+  activePrefix?: string;
+}[] = [
   { name: "Experience", path: "/#experience" },
   // Below 375px the full row is wider than the screen, so Skills goes first.
   { name: "Skills", path: "/#skills", narrowHide: true },
   { name: "Education", path: "/#education", desktopOnly: true },
-  { name: "Playground", path: "/playground" },
+  // The Playground is a section of the home page, and each game has its own
+  // page under /playground, so the pill stays lit while a game is open.
+  { name: "Playground", path: "/#playground", activePrefix: "/playground/" },
   { name: "Contact", path: "mailto:hello@nikzad.io", desktopOnly: true },
 ];
 
@@ -67,9 +75,8 @@ export function Header() {
         <nav className="flex items-center gap-1">
           {navItems.map((item) => {
             const active =
-              item.path.startsWith("/") &&
-              !item.path.includes("#") &&
-              (pathname === item.path || pathname?.startsWith(`${item.path}/`));
+              item.activePrefix !== undefined &&
+              (pathname?.startsWith(item.activePrefix) ?? false);
             return (
               <Link
                 key={item.path}

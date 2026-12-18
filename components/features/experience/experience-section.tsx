@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { EXPERIENCE } from "data/portfolio";
 import { formatDate } from "utils/date";
 import { cn } from "@/utils/cn";
+import { SectionHeading } from "@/ui/section-heading";
 
 export function ExperienceSection() {
   // Grouping logic
@@ -39,14 +40,8 @@ export function ExperienceSection() {
     });
 
   return (
-    <section
-      className="sm:mb-32"
-      data-name="experience-section"
-      id="experience-section"
-    >
-      <h2 className="mb-6 ml-1 text-sm font-semibold tracking-widest text-stone-900 uppercase sm:mb-12 dark:text-stone-100">
-        Professional History
-      </h2>
+    <section data-name="experience-section" id="experience-section">
+      <SectionHeading>Professional history</SectionHeading>
 
       <motion.div
         className="flex flex-col"

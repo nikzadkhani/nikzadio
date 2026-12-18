@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/utils/cn";
 import { motion } from "./primitives";
 import {
-  PLAYGROUND_PATH,
+  PLAYGROUND_HOME,
   experimentHref,
   findExperiment,
   neighbours,
@@ -43,10 +43,15 @@ export function ExperienceShell({
   const { prev, next } = neighbours(slug);
 
   return (
-    <div className={cn("playground-bleed space-y-10 sm:space-y-12", className)}>
-      <header className="space-y-4">
+    <div
+      className={cn(
+        "playground-bleed scroll-mt-28 space-y-10 sm:scroll-mt-32 sm:space-y-12",
+        className
+      )}
+    >
+      <header className="enter-up space-y-4">
         <div className="flex items-baseline justify-between gap-4">
-          <Link href={PLAYGROUND_PATH} className={cn(motion, smallLink)}>
+          <Link href={PLAYGROUND_HOME} className={cn(motion, smallLink)}>
             <span
               aria-hidden
               className={cn(nudge, "left-0 group-hover:-left-1")}

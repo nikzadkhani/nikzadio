@@ -1,7 +1,19 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { PlaygroundHub } from "./hub";
-import type { Experiment } from "./registry";
+import { beforeAll, describe, expect, it } from "vitest";
+import { PlaygroundSection } from "./hub";
+import { PLAYGROUND_HOME, type Experiment } from "./registry";
+
+// framer-motion's whileInView needs an IntersectionObserver, which jsdom lacks.
+beforeAll(() => {
+  globalThis.IntersectionObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  } as unknown as typeof IntersectionObserver;
+});
 
 const list: Experiment[] = [
   {
@@ -22,9 +34,12 @@ const list: Experiment[] = [
   },
 ];
 
-describe("PlaygroundHub", () => {
+describe("PlaygroundSection", () => {
   it("shows each experiment as a picture, a name and a line, linking to its page", () => {
-    render(<PlaygroundHub list={list} />);
+    render(<PlaygroundSection experiments={list} />);
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Playground" })
+    ).toBeTruthy();
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
     expect(items).toHaveLength(2);
 
@@ -39,7 +54,11 @@ describe("PlaygroundHub", () => {
   });
 
   it("says so when nothing is live yet", () => {
-    render(<PlaygroundHub list={[]} />);
+    render(<PlaygroundSection experiments={[]} />);
     expect(screen.getByText("Nothing here yet.")).toBeTruthy();
+  });
+
+  it("lives on the home page", () => {
+    expect(PLAYGROUND_HOME).toBe("/#playground");
   });
 });

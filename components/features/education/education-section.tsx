@@ -2,13 +2,12 @@
 import { EDUCATION } from "data/portfolio";
 
 import { motion } from "framer-motion";
+import { SectionHeading } from "@/ui/section-heading";
 
 export function EducationSection() {
   return (
-    <section className="sm:mb-32" data-name="education-section">
-      <h2 className="mb-6 ml-1 sm:mb-8 text-sm font-semibold tracking-widest text-stone-900 uppercase dark:text-stone-100">
-        Education
-      </h2>
+    <section data-name="education-section">
+      <SectionHeading>Education</SectionHeading>
       <motion.div
         className="space-y-8"
         variants={{

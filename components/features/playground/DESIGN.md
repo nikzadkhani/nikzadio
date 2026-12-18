@@ -4,18 +4,21 @@ The Playground is one section of nikzad.io, not a separate app. Every
 experiment should look like a page of the same notebook: the frame is
 identical everywhere, and only what sits inside the stage changes.
 
-## Structure: separate pages, one frame
+## Structure: a home page section, one page per game
 
-- Each experiment is its own route under `/playground/<slug>`. That gives it
-  a link people can share, its own entry in the sitemap, and its own code
+- The Playground is a section of the home page, like Experience and Skills.
+  The nav's Playground pill scrolls to it, and `/playground` redirects there.
+- Each game is its own route under `/playground/<slug>`. That gives it a
+  link people can share, its own entry in the sitemap, and its own code
   bundle, so the 6 MB style model or the WebGL tank never loads on another
   page.
-- It is not a single-page app with tabs. The experiments are heavy and
-  unrelated, and a shell that kept them all mounted would cost every visitor
-  the weight of all of them.
-- Navigation still feels like one app: the site header stays put and Next.js
-  swaps only the page content, with no full reload.
-- The hub is a gallery: a real screenshot of each experiment, its name and
+- Moving between the home page and a game never reloads the page: the site
+  header stays put and Next.js swaps only the page content. A game's back
+  link returns to the Playground section, and the Playground pill stays lit
+  while a game is open.
+- Games keep their wider frame (`playground-bleed`). The section on the home
+  page sits in the same column as everything else there.
+- The section is a gallery: a real screenshot of each experiment, its name and
   one line. No numbers, categories, tags or arrows. Add groups only if the
   list passes about twelve.
 - Hub pictures live in `public/playground/previews/<slug>.jpg`, 1200×900.
@@ -32,7 +35,7 @@ identical everywhere, and only what sits inside the stage changes.
 | Layer       | Owner           | What it is                                                                                                          |
 | ----------- | --------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Site chrome | the site        | Top nav, theme, fonts. Unchanged by the Playground.                                                                 |
-| Frame       | `playground/`   | Hub gallery, back link, code link, title, lede, notes, previous and next.                                           |
+| Frame       | `playground/`   | Home page section, back link, code link, title, lede, notes, previous and next.                                     |
 | Controls    | `playground/`   | `PlayCard`, `ActionButton`, `IconButton`, `Toggle`, `Choice`, `ChoiceSelect`, `Readouts`, `InfoCard`, `HowItWorks`. |
 | Instrument  | each experiment | What is drawn inside the `Stage`: the grid, the canvas, the terminal text.                                          |
 
