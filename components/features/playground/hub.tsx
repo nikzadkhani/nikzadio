@@ -37,7 +37,7 @@ export function PlaygroundSection({
   return (
     <section data-name="playground-section">
       <SectionHeading>Playground</SectionHeading>
-      <p className="-mt-2 mb-8 max-w-xl text-lg leading-relaxed text-stone-600 sm:-mt-5 dark:text-stone-300">
+      <p className="-mt-2 mb-8 max-w-xl text-lg leading-relaxed text-stone-600 sm:-mt-3 dark:text-stone-300">
         Some small things I made for fun. Click one to play with it.
       </p>
 

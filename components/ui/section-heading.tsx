@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
  */
 export function SectionHeading({ children }: { children: ReactNode }) {
   return (
-    <h2 className="mb-6 text-[1.75rem] leading-tight font-semibold tracking-tight text-stone-900 sm:mb-10 sm:text-4xl dark:text-stone-100">
+    <h2 className="mb-6 text-[1.75rem] leading-tight font-semibold tracking-tight text-stone-900 sm:mb-8 sm:text-4xl dark:text-stone-100">
       {children}
     </h2>
   );
