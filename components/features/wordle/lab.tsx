@@ -164,7 +164,11 @@ export function WordleLab({
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target instanceof Element ? e.target : null;
-      if (el?.closest("input, textarea, select, [contenteditable=true]")) {
+      if (
+        el?.closest(
+          "input, textarea, select, [contenteditable=true], [data-wordle-math]"
+        )
+      ) {
         return;
       }
       const onButton = el?.closest("button, a, [role=radio]");

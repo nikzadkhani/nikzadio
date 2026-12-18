@@ -105,7 +105,7 @@ export const ALL_GREEN = PATTERN_COUNT - 1;
 const scratch = new Uint8Array(26);
 
 /** A word as five letter codes, 0 for a through 25 for z. */
-type Codes = Uint8Array;
+export type Codes = Uint8Array;
 
 export function toCodes(word: string): Codes {
   const out = new Uint8Array(5);
@@ -204,7 +204,7 @@ export function hashString(s: string): number {
  * LetterSetLikelihood: each letter's share of all letters in the words, and a
  * word scores the sum over its five letters (repeats count each time).
  */
-function letterSetScores(words: Codes[]): Float64Array {
+export function letterSetScores(words: Codes[]): Float64Array {
   const counts = new Float64Array(26);
   for (const w of words) for (let i = 0; i < 5; i++) counts[w[i]]++;
   const total = words.length * 5;
@@ -223,7 +223,7 @@ function letterSetScores(words: Codes[]): Float64Array {
  * spots, over all letters in the words, and a word scores the sum over its
  * spots.
  */
-function letterPositionScores(words: Codes[]): Float64Array {
+export function letterPositionScores(words: Codes[]): Float64Array {
   const counts = new Float64Array(5 * 26);
   for (const w of words) for (let i = 0; i < 5; i++) counts[i * 26 + w[i]]++;
   const total = words.length * 5;
@@ -241,7 +241,7 @@ function letterPositionScores(words: Codes[]): Float64Array {
  * The index of the best score. Python's max() and min() keep the first of
  * equal scores, and so does this, so ties break by bank order as they did.
  */
-function pick(scores: Float64Array, want: "max" | "min"): number {
+export function pick(scores: Float64Array, want: "max" | "min"): number {
   let best = 0;
   for (let k = 1; k < scores.length; k++) {
     if (want === "max" ? scores[k] > scores[best] : scores[k] < scores[best]) {
