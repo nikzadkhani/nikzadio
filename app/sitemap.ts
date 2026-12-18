@@ -9,6 +9,7 @@ export default async function sitemap() {
   let routes = [
     "",
     "/resume",
+    "/privacy",
     ...liveExperiments().map((e) => experimentHref(e.slug)),
   ].map((route) => ({
     url: `${baseUrl}${route}`,
