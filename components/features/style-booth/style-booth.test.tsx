@@ -174,10 +174,27 @@ describe("StyleBooth", () => {
     ).toBe(false);
   });
 
-  it("keeps the photo buttons in a row that wraps", () => {
+  it("keeps Upload stretched beside the camera button", () => {
     render(<StyleBooth />);
-    const upload = screen.getByText("Upload");
-    expect(upload.parentElement?.className).toMatch(/flex-wrap/);
+    const upload = screen.getByText("Upload").closest("label");
+    expect(upload?.className).toMatch(/flex-1/);
+    expect(
+      upload?.parentElement?.contains(
+        screen.getByRole("button", { name: "Take a photo" })
+      )
+    ).toBe(true);
+  });
+
+  it("sits in the shared play card with its controls in the rail", () => {
+    const { container } = render(<StyleBooth />);
+    const card = container.querySelector('[data-name="pg-playcard"]');
+    expect(card).not.toBeNull();
+    expect(card?.contains(screen.getByRole("radio", { name: "Colors" }))).toBe(
+      true
+    );
+    expect(
+      card?.contains(container.querySelector('[data-name="style-booth-frame"]'))
+    ).toBe(true);
   });
 });
 
